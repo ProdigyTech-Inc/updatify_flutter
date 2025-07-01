@@ -8,8 +8,134 @@ import 'package:visibility_detector/visibility_detector.dart';
 export 'package:updatify_flutter/src/models/updatify_post.dart';
 export 'package:updatify_flutter/src/styles/updatify_post_decoration.dart';
 
+/// Displays a dialog containing a list of Updatify posts.
+///
+/// This function opens a Dialog that shows an UpdatifyWidget,
+/// providing customization for appearance and behavior through a variety of parameters.
+///
+/// Parameters:
+///   - [projectId]: The unique identifier of the Updatify project.
+///   - [itemDecoration]: Decoration for each post.
+///   - [itemBuilder]: Optional custom builder for creating a widget for each post.
+///   - [dividerBuilder]: Optional builder for creating a divider between posts.
+///   - [controller]: Optional scroll controller for the list view.
+///   - [reverse]: Whether the list is displayed in reverse order; defaults to `false`.
+///   - [physics]: Optional scroll physics for the list view.
+///   - [backgroundColor]: Background color of the dialog.
+///   - [elevation]: Elevation (shadow) value of the dialog.
+///   - [shape]: Shape border of the dialog.
+///   - [insetPadding]: Padding around the dialog inset.
+///   - [semanticLabel]: Semantic label for accessibility purposes.
+///   - [barrierDismissible]: Indicates if tapping outside dismisses the dialog.
+///   - [barrierColor]: Color for the modal barrier.
+///   - [barrierLabel]: Semantic label for the modal barrier.
+///   - [title]: Title text for the dialog.
+///   - [titleStyle]: Text style for the title.
+///   - [titlePadding]: Padding for the title container.
+///   - [titleDecoration]: Decoration for the title container.
+///   - [showCloseButton]: Determines whether a close button is displayed; defaults to `true`.
+///   - [closeButtonColor]: Color of the close button.
+///   - [closeButtonStyle]: Style for the close button.
+///   - [contentPadding]: Padding inside the content area of the dialog.
+///   - [contentMargin]: Margin around the content area of the dialog.
+Future<void> showUpdatifyDialog(
+  BuildContext context, {
+  required String projectId,
+  required List<UpdatifyPost> items,
+  UpdatifyPostDecoration itemDecoration = const UpdatifyPostDecoration(),
+  Widget Function(BuildContext, UpdatifyPost)? itemBuilder,
+  WidgetBuilder? dividerBuilder,
+  ScrollController? controller,
+  bool reverse = false,
+  ScrollPhysics? physics,
+  Color? backgroundColor,
+  double? elevation,
+  ShapeBorder? shape,
+  EdgeInsets? insetPadding,
+  String? semanticLabel,
+  bool barrierDismissible = true,
+  Color? barrierColor,
+  String? barrierLabel,
+  String? title,
+  TextStyle? titleStyle,
+  EdgeInsetsGeometry? titlePadding,
+  Decoration? titleDecoration,
+  bool showCloseButton = true,
+  Color? closeButtonColor,
+  ButtonStyle? closeButtonStyle,
+  EdgeInsetsGeometry? contentPadding,
+  EdgeInsetsGeometry? contentMargin,
+}) {
+  return showDialog(
+    context: context,
+    barrierDismissible: barrierDismissible,
+    barrierColor: barrierColor,
+    barrierLabel: barrierLabel,
+    builder: (context) => AlertDialog(
+      backgroundColor: backgroundColor,
+      elevation: elevation,
+      shape: shape,
+      clipBehavior: Clip.antiAlias,
+      insetPadding: insetPadding,
+      semanticLabel: semanticLabel,
+      titlePadding: EdgeInsets.zero,
+      title: Container(
+        padding: titlePadding ??
+            EdgeInsets.fromLTRB(16, 8, showCloseButton ? 8 : 16, 0),
+        decoration: titleDecoration ??
+            BoxDecoration(
+              border: Border(
+                bottom: BorderSide(
+                  color: Theme.of(context).colorScheme.outlineVariant,
+                ),
+              ),
+            ),
+        child: Row(
+          spacing: 4,
+          children: [
+            Expanded(
+              child: Text(
+                title ?? 'Your recent updates',
+                style: titleStyle,
+              ),
+            ),
+            if (showCloseButton)
+              CloseButton(
+                color: closeButtonColor,
+                style: closeButtonStyle,
+              ),
+          ],
+        ),
+      ),
+      contentPadding: contentMargin ?? EdgeInsets.zero,
+      content: SizedBox(
+        width: double.maxFinite,
+        child: UpdatifyWidget(
+          projectId: projectId,
+          items: items,
+          itemDecoration: itemDecoration,
+          itemBuilder: itemBuilder,
+          dividerBuilder: dividerBuilder,
+          controller: controller,
+          reverse: reverse,
+          physics: physics,
+          padding: contentPadding ?? const EdgeInsets.only(bottom: 16),
+        ),
+      ),
+    ),
+  );
+}
+
+/// A widget that displays a list of Updatify posts.
+///
+/// This widget builds a list view of posts and supports custom decoration,
+/// custom item builders, and scrolling configuration.
 class UpdatifyWidget extends StatelessWidget {
+  /// Creates an [UpdatifyWidget].
+  ///
+  /// The [projectId] parameter is required.
   const UpdatifyWidget({
+    required this.projectId,
     required this.items,
     this.itemDecoration = const UpdatifyPostDecoration(),
     this.itemBuilder,
@@ -22,14 +148,33 @@ class UpdatifyWidget extends StatelessWidget {
     super.key,
   });
 
+  /// The unique identifier of the Updatify project.
+  final String projectId;
+
   final List<UpdatifyPost> items;
+
+  /// Decoration configuration for each post.
   final UpdatifyPostDecoration itemDecoration;
+
+  /// Optional custom builder to create a widget for each post.
   final Widget Function(BuildContext, UpdatifyPost)? itemBuilder;
+
+  /// Optional builder for the divider between posts.
   final WidgetBuilder? dividerBuilder;
+
+  /// Optional controller for the list view scrolling.
   final ScrollController? controller;
+
+  /// If true, the list is displayed in reverse order.
   final bool reverse;
+
+  /// Optional scroll physics for the list view.
   final ScrollPhysics? physics;
+
+  /// If true, the list will size itself to its contents.
   final bool shrinkWrap;
+
+  /// Optional padding to apply around the list view.
   final EdgeInsetsGeometry? padding;
 
   static final _visibilitySet = <String>{};
@@ -114,6 +259,7 @@ class _PostWidget extends StatelessWidget {
             child: Image.network(
               post.imageUrl!,
               fit: BoxFit.fitWidth,
+              loadingBuilder: decoration.imageLoadingBuilder ?? _buildLoader,
               errorBuilder: decoration.imageErrorBuilder ?? _buildErrorWidget,
             ),
           ),
@@ -186,6 +332,15 @@ class _PostWidget extends StatelessWidget {
         ChipPosition.trailing => children.reversed.toList(),
       },
     );
+  }
+
+  Widget _buildLoader(
+    BuildContext context,
+    Widget child,
+    ImageChunkEvent? loadingProgress,
+  ) {
+    if (loadingProgress == null) return child;
+    return const Center(child: CircularProgressIndicator());
   }
 
   Widget _buildErrorWidget(
