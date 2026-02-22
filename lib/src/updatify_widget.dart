@@ -3,12 +3,13 @@ import 'package:intl/intl.dart' show DateFormat;
 import 'package:markdown_rich_text/markdown_rich_text.dart';
 import 'package:updatify_flutter/src/models/updatify_post.dart';
 import 'package:updatify_flutter/src/styles/updatify_post_decoration.dart';
+import 'package:updatify_flutter/src/updatify_service.dart';
 import 'package:visibility_detector/visibility_detector.dart';
 
 export 'package:updatify_flutter/src/models/updatify_post.dart';
 export 'package:updatify_flutter/src/styles/updatify_post_decoration.dart';
 
-/// Displays a dialog containing a list of Updatify posts.
+/// Displays a dialog containing a list of Updatify posts fetched from the API.
 ///
 /// This function opens a Dialog that shows an UpdatifyWidget,
 /// providing customization for appearance and behavior through a variety of parameters.
@@ -41,7 +42,6 @@ export 'package:updatify_flutter/src/styles/updatify_post_decoration.dart';
 Future<void> showUpdatifyDialog(
   BuildContext context, {
   required String projectId,
-  required List<UpdatifyPost> items,
   UpdatifyPostDecoration itemDecoration = const UpdatifyPostDecoration(),
   Widget Function(BuildContext, UpdatifyPost)? itemBuilder,
   WidgetBuilder? dividerBuilder,
@@ -112,7 +112,6 @@ Future<void> showUpdatifyDialog(
         width: double.maxFinite,
         child: UpdatifyWidget(
           projectId: projectId,
-          items: items,
           itemDecoration: itemDecoration,
           itemBuilder: itemBuilder,
           dividerBuilder: dividerBuilder,
@@ -126,17 +125,16 @@ Future<void> showUpdatifyDialog(
   );
 }
 
-/// A widget that displays a list of Updatify posts.
+/// A widget that fetches and displays a list of Updatify posts from the remote API.
 ///
 /// This widget builds a list view of posts and supports custom decoration,
 /// custom item builders, and scrolling configuration.
-class UpdatifyWidget extends StatelessWidget {
+class UpdatifyWidget extends StatefulWidget {
   /// Creates an [UpdatifyWidget].
   ///
   /// The [projectId] parameter is required.
   const UpdatifyWidget({
     required this.projectId,
-    required this.items,
     this.itemDecoration = const UpdatifyPostDecoration(),
     this.itemBuilder,
     this.dividerBuilder,
@@ -150,8 +148,6 @@ class UpdatifyWidget extends StatelessWidget {
 
   /// The unique identifier of the Updatify project.
   final String projectId;
-
-  final List<UpdatifyPost> items;
 
   /// Decoration configuration for each post.
   final UpdatifyPostDecoration itemDecoration;
@@ -177,32 +173,65 @@ class UpdatifyWidget extends StatelessWidget {
   /// Optional padding to apply around the list view.
   final EdgeInsetsGeometry? padding;
 
+  @override
+  State<UpdatifyWidget> createState() => _UpdatifyWidgetState();
+}
+
+class _UpdatifyWidgetState extends State<UpdatifyWidget> {
+  late Future<List<UpdatifyPost>> _postsFuture;
+
   static final _visibilitySet = <String>{};
 
   @override
+  void initState() {
+    super.initState();
+    _postsFuture = UpdatifyService.fetchPosts(widget.projectId);
+  }
+
+  @override
+  void didUpdateWidget(UpdatifyWidget oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.projectId != widget.projectId) {
+      _postsFuture = UpdatifyService.fetchPosts(widget.projectId);
+    }
+  }
+
+  @override
   Widget build(BuildContext context) {
-    return ListView.separated(
-      controller: controller,
-      itemBuilder: (context, index) {
-        final post = items[index];
-        return VisibilityDetector(
-          key: ValueKey(post.id),
-          onVisibilityChanged: (info) {
-            if (info.visibleFraction < 0.5) return;
-            if (_visibilitySet.add(post.id)) print(post.id);
+    return FutureBuilder<List<UpdatifyPost>>(
+      future: _postsFuture,
+      builder: (context, snapshot) {
+        if (snapshot.connectionState == ConnectionState.waiting) {
+          return const Center(child: CircularProgressIndicator());
+        }
+        if (snapshot.hasError) {
+          return const Center(child: Text('Failed to load updates'));
+        }
+        final items = snapshot.data!;
+        return ListView.separated(
+          controller: widget.controller,
+          itemBuilder: (context, index) {
+            final post = items[index];
+            return VisibilityDetector(
+              key: ValueKey(post.id),
+              onVisibilityChanged: (info) {
+                if (info.visibleFraction < 0.5) return;
+                if (_visibilitySet.add(post.id)) print(post.id);
+              },
+              child: widget.itemBuilder?.call(context, post) ??
+                  _PostWidget(post, decoration: widget.itemDecoration),
+            );
           },
-          child: itemBuilder?.call(context, post) ??
-              _PostWidget(post, decoration: itemDecoration),
+          separatorBuilder: (context, _) {
+            return widget.dividerBuilder?.call(context) ?? const Divider();
+          },
+          itemCount: items.length,
+          reverse: widget.reverse,
+          physics: widget.physics,
+          shrinkWrap: widget.shrinkWrap,
+          padding: widget.padding,
         );
       },
-      separatorBuilder: (context, _) {
-        return dividerBuilder?.call(context) ?? const Divider();
-      },
-      itemCount: items.length,
-      reverse: reverse,
-      physics: physics,
-      shrinkWrap: shrinkWrap,
-      padding: padding,
     );
   }
 }

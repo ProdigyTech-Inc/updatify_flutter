@@ -21,4 +21,19 @@ class UpdatifyPost {
   final String? author;
   final String? imageUrl;
   final String? body;
+
+  factory UpdatifyPost.fromJson(Map<String, dynamic> json) {
+    return UpdatifyPost(
+      id: json['id'] as String,
+      type: switch (json['post_type'] as String?) {
+        'bugfix' => PostType.bugfix,
+        _ => PostType.update,
+      },
+      createdAt: DateTime.parse(json['created_at'] as String),
+      title: json['title'] as String,
+      author: json['author'] as String?,
+      imageUrl: json['heroimage'] as String?,
+      body: json['body'] as String?,
+    );
+  }
 }

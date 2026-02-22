@@ -1,6 +1,6 @@
 name: updatify_flutter
 description: "A new Flutter project."
-version: 0.0.1
+version: 0.1.0
 homepage:
 
 environment:
@@ -10,6 +10,7 @@ environment:
 dependencies:
   flutter:
     sdk: flutter
+  http: ^1.2.0
   intl: any
   markdown_rich_text: ^0.1.1
   visibility_detector: ^0.4.0+2
