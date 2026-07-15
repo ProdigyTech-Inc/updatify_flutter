@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:intl/date_symbol_data_local.dart' show initializeDateFormatting;
 import 'package:intl/intl.dart' show DateFormat;
 import 'package:markdown_rich_text/markdown_rich_text.dart';
 import 'package:updatify_flutter/src/models/updatify_post.dart';
@@ -185,15 +186,23 @@ class _UpdatifyWidgetState extends State<UpdatifyWidget> {
   @override
   void initState() {
     super.initState();
-    _postsFuture = UpdatifyService.fetchPosts(widget.projectId);
+    _postsFuture = _loadPosts();
   }
 
   @override
   void didUpdateWidget(UpdatifyWidget oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.projectId != widget.projectId) {
-      _postsFuture = UpdatifyService.fetchPosts(widget.projectId);
+      _postsFuture = _loadPosts();
     }
+  }
+
+  Future<List<UpdatifyPost>> _loadPosts() async {
+    // Ensure `intl` locale data is available before posts render their dates,
+    // otherwise `DateFormat` throws `LocaleDataException` under non-en_US
+    // locales when the host app hasn't initialized formatting itself.
+    await initializeDateFormatting();
+    return UpdatifyService.fetchPosts(widget.projectId);
   }
 
   @override
