@@ -40,6 +40,8 @@ export 'package:updatify_flutter/src/styles/updatify_post_decoration.dart';
 ///   - [closeButtonStyle]: Style for the close button.
 ///   - [contentPadding]: Padding inside the content area of the dialog.
 ///   - [contentMargin]: Margin around the content area of the dialog.
+///   - [width]: Width of the dialog content; defaults to the maximum width
+///     allowed by the dialog constraints.
 Future<void> showUpdatifyDialog(
   BuildContext context, {
   required String projectId,
@@ -66,6 +68,7 @@ Future<void> showUpdatifyDialog(
   ButtonStyle? closeButtonStyle,
   EdgeInsetsGeometry? contentPadding,
   EdgeInsetsGeometry? contentMargin,
+  double? width,
 }) {
   return showDialog(
     context: context,
@@ -110,7 +113,7 @@ Future<void> showUpdatifyDialog(
       ),
       contentPadding: contentMargin ?? EdgeInsets.zero,
       content: SizedBox(
-        width: double.maxFinite,
+        width: width ?? double.maxFinite,
         child: UpdatifyWidget(
           projectId: projectId,
           itemDecoration: itemDecoration,
