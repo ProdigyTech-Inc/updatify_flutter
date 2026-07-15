@@ -11,7 +11,6 @@ class App extends StatelessWidget {
   Future<void> _onShowDialog(BuildContext context) => showUpdatifyDialog(
         context,
         projectId: 'example_project',
-        apiToken: 'your_api_token',
         itemDecoration: UpdatifyPostDecoration(),
       );
 
@@ -34,7 +33,6 @@ class App extends StatelessWidget {
         ),
         body: const UpdatifyWidget(
           projectId: 'example_project',
-          apiToken: 'your_api_token',
         ),
       ),
     );
