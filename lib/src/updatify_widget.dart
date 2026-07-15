@@ -16,6 +16,7 @@ export 'package:updatify_flutter/src/styles/updatify_post_decoration.dart';
 ///
 /// Parameters:
 ///   - [projectId]: The unique identifier of the Updatify project.
+///   - [apiToken]: The Updatify API token used to authenticate requests.
 ///   - [itemDecoration]: Decoration for each post.
 ///   - [itemBuilder]: Optional custom builder for creating a widget for each post.
 ///   - [dividerBuilder]: Optional builder for creating a divider between posts.
@@ -42,6 +43,7 @@ export 'package:updatify_flutter/src/styles/updatify_post_decoration.dart';
 Future<void> showUpdatifyDialog(
   BuildContext context, {
   required String projectId,
+  required String apiToken,
   UpdatifyPostDecoration itemDecoration = const UpdatifyPostDecoration(),
   Widget Function(BuildContext, UpdatifyPost)? itemBuilder,
   WidgetBuilder? dividerBuilder,
@@ -112,6 +114,7 @@ Future<void> showUpdatifyDialog(
         width: double.maxFinite,
         child: UpdatifyWidget(
           projectId: projectId,
+          apiToken: apiToken,
           itemDecoration: itemDecoration,
           itemBuilder: itemBuilder,
           dividerBuilder: dividerBuilder,
@@ -132,9 +135,10 @@ Future<void> showUpdatifyDialog(
 class UpdatifyWidget extends StatefulWidget {
   /// Creates an [UpdatifyWidget].
   ///
-  /// The [projectId] parameter is required.
+  /// The [projectId] and [apiToken] parameters are required.
   const UpdatifyWidget({
     required this.projectId,
+    required this.apiToken,
     this.itemDecoration = const UpdatifyPostDecoration(),
     this.itemBuilder,
     this.dividerBuilder,
@@ -148,6 +152,9 @@ class UpdatifyWidget extends StatefulWidget {
 
   /// The unique identifier of the Updatify project.
   final String projectId;
+
+  /// The Updatify API token used to authenticate requests.
+  final String apiToken;
 
   /// Decoration configuration for each post.
   final UpdatifyPostDecoration itemDecoration;
@@ -185,14 +192,17 @@ class _UpdatifyWidgetState extends State<UpdatifyWidget> {
   @override
   void initState() {
     super.initState();
-    _postsFuture = UpdatifyService.fetchPosts(widget.projectId);
+    _postsFuture =
+        UpdatifyService.fetchPosts(widget.projectId, widget.apiToken);
   }
 
   @override
   void didUpdateWidget(UpdatifyWidget oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.projectId != widget.projectId) {
-      _postsFuture = UpdatifyService.fetchPosts(widget.projectId);
+    if (oldWidget.projectId != widget.projectId ||
+        oldWidget.apiToken != widget.apiToken) {
+      _postsFuture =
+          UpdatifyService.fetchPosts(widget.projectId, widget.apiToken);
     }
   }
 
