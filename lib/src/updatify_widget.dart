@@ -1,13 +1,14 @@
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter_udid/flutter_udid.dart';
 import 'package:intl/date_symbol_data_local.dart' show initializeDateFormatting;
 import 'package:intl/intl.dart' show DateFormat;
 import 'package:markdown_rich_text/markdown_rich_text.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:updatify_flutter/src/models/updatify_post.dart';
 import 'package:updatify_flutter/src/styles/updatify_post_decoration.dart';
 import 'package:updatify_flutter/src/updatify_service.dart';
+import 'package:uuid/uuid.dart';
 import 'package:visibility_detector/visibility_detector.dart';
 
 export 'package:updatify_flutter/src/models/updatify_post.dart';
@@ -217,9 +218,24 @@ class _UpdatifyWidgetState extends State<UpdatifyWidget> {
   late Future<List<UpdatifyPost>> _postsFuture;
   late UpdatifyService _service;
 
-  /// A stable, anonymous device identifier used as the tracking target when
-  /// reporting views. Resolved once and reused.
-  late final Future<String> _trackingTargetId = FlutterUdid.consistentUdid;
+  /// Preferences key under which the anonymous tracking id is persisted.
+  static const _trackingIdKey = 'updatify.tracking_target_id';
+
+  /// A stable, anonymous identifier used as the tracking target when reporting
+  /// views. Resolved once and reused.
+  ///
+  /// Stored in [SharedPreferences] (not the keychain) so it never triggers a
+  /// system password prompt; a fresh id is generated on first use.
+  late final Future<String> _trackingTargetId = _resolveTrackingTargetId();
+
+  Future<String> _resolveTrackingTargetId() async {
+    final prefs = await SharedPreferences.getInstance();
+    final existing = prefs.getString(_trackingIdKey);
+    if (existing != null) return existing;
+    final generated = const Uuid().v4();
+    await prefs.setString(_trackingIdKey, generated);
+    return generated;
+  }
 
   /// IDs of posts whose views have already been reported, so each post is only
   /// tracked once per widget lifetime.

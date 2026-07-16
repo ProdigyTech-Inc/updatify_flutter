@@ -1,3 +1,7 @@
+## 1.0.3
+
+* Updated dependencies.
+
 ## 1.0.2
 
 * Added `enablePostViewTracking` (on `UpdatifyWidget` and `showUpdatifyDialog`)
@@ -7,8 +11,7 @@
 
 * Views are now tracked automatically: each update reports an anonymous,
   device-scoped impression to the Updatify API the first time it scrolls into
-  view (using a consistent UDID from `flutter_udid`). Tracking is best-effort
-  and never blocks or disrupts the UI.
+  view. Tracking is best-effort and never blocks or disrupts the UI.
 * Fixed the post meta text (author and date), which used a hard-coded dark
   color that was unreadable in dark mode; it now follows the theme.
 * Chip colors now adapt to light and dark themes, lightening the text and

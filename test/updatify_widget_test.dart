@@ -7,6 +7,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:updatify_flutter/updatify_flutter.dart';
 import 'package:visibility_detector/visibility_detector.dart';
 
@@ -43,12 +44,9 @@ void main() {
       (call) async => tempDir.path,
     );
 
-    // flutter_udid resolves the tracking id over a platform channel that has no
-    // native impl under flutter_test; stub it with a stable fake.
-    messenger.setMockMethodCallHandler(
-      const MethodChannel('flutter_udid'),
-      (call) async => 'test-device-id',
-    );
+    // The tracking id is persisted via SharedPreferences; give tests an empty
+    // in-memory store so a fresh id is generated without a platform channel.
+    SharedPreferences.setMockInitialValues({});
   });
 
   tearDownAll(() => tempDir.deleteSync(recursive: true));
