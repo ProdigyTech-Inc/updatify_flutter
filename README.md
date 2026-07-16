@@ -57,5 +57,15 @@ child of the `<manifest>` element:
 </queries>
 ```
 
+**macOS** — the app is sandboxed, so add the network client entitlement to both
+`macos/Runner/DebugProfile.entitlements` and `macos/Runner/Release.entitlements`:
+
+```xml
+<key>com.apple.security.network.client</key>
+<true/>
+```
+
+**Windows, Linux, and web** need no additional configuration.
+
 See the [`url_launcher` docs](https://pub.dev/packages/url_launcher#configuration)
 for details.

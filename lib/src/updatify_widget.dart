@@ -27,6 +27,8 @@ export 'package:updatify_flutter/src/styles/updatify_post_decoration.dart';
 ///   - [backgroundColor]: Background color of the dialog.
 ///   - [elevation]: Elevation (shadow) value of the dialog.
 ///   - [shape]: Shape border of the dialog.
+///   - [borderRadius]: Convenience for rounding the dialog corners. Ignored if
+///     [shape] is provided.
 ///   - [insetPadding]: Padding around the dialog inset.
 ///   - [semanticLabel]: Semantic label for accessibility purposes.
 ///   - [barrierDismissible]: Indicates if tapping outside dismisses the dialog.
@@ -55,6 +57,7 @@ Future<void> showUpdatifyDialog(
   Color? backgroundColor,
   double? elevation,
   ShapeBorder? shape,
+  BorderRadiusGeometry? borderRadius,
   EdgeInsets? insetPadding,
   String? semanticLabel,
   bool barrierDismissible = true,
@@ -79,7 +82,10 @@ Future<void> showUpdatifyDialog(
     builder: (context) => AlertDialog(
       backgroundColor: backgroundColor,
       elevation: elevation,
-      shape: shape,
+      shape: shape ??
+          (borderRadius != null
+              ? RoundedRectangleBorder(borderRadius: borderRadius)
+              : null),
       clipBehavior: Clip.antiAlias,
       insetPadding: insetPadding,
       semanticLabel: semanticLabel,
