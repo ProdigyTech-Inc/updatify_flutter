@@ -1,5 +1,6 @@
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_udid/flutter_udid.dart';
 import 'package:intl/date_symbol_data_local.dart' show initializeDateFormatting;
 import 'package:intl/intl.dart' show DateFormat;
 import 'package:markdown_rich_text/markdown_rich_text.dart';
@@ -49,6 +50,8 @@ export 'package:updatify_flutter/src/updatify_service.dart';
 ///     allowed by the dialog constraints.
 ///   - [service]: Optional service used to fetch posts. When omitted, the
 ///     widget creates and owns its own [UpdatifyService].
+///   - [enablePostViewTracking]: Whether to report a view for each post the
+///     first time it appears; defaults to `true`.
 Future<void> showUpdatifyDialog(
   BuildContext context, {
   required String projectId,
@@ -78,6 +81,7 @@ Future<void> showUpdatifyDialog(
   EdgeInsetsGeometry? contentMargin,
   double? width,
   UpdatifyService? service,
+  bool enablePostViewTracking = true,
 }) {
   return showDialog(
     context: context,
@@ -129,6 +133,7 @@ Future<void> showUpdatifyDialog(
         child: UpdatifyWidget(
           projectId: projectId,
           service: service,
+          enablePostViewTracking: enablePostViewTracking,
           itemDecoration: itemDecoration,
           itemBuilder: itemBuilder,
           dividerBuilder: dividerBuilder,
@@ -161,6 +166,7 @@ class UpdatifyWidget extends StatefulWidget {
     this.shrinkWrap = false,
     this.padding,
     this.service,
+    this.enablePostViewTracking = true,
     super.key,
   });
 
@@ -197,6 +203,12 @@ class UpdatifyWidget extends StatefulWidget {
   /// Optional padding to apply around the list view.
   final EdgeInsetsGeometry? padding;
 
+  /// Whether to report an anonymous view to the Updatify API the first time
+  /// each post scrolls into view.
+  ///
+  /// Defaults to `true`. Set to `false` to disable view tracking entirely.
+  final bool enablePostViewTracking;
+
   @override
   State<UpdatifyWidget> createState() => _UpdatifyWidgetState();
 }
@@ -205,13 +217,39 @@ class _UpdatifyWidgetState extends State<UpdatifyWidget> {
   late Future<List<UpdatifyPost>> _postsFuture;
   late UpdatifyService _service;
 
-  static final _visibilitySet = <String>{};
+  /// A stable, anonymous device identifier used as the tracking target when
+  /// reporting views. Resolved once and reused.
+  late final Future<String> _trackingTargetId = FlutterUdid.consistentUdid;
+
+  /// IDs of posts whose views have already been reported, so each post is only
+  /// tracked once per widget lifetime.
+  final _trackedIds = <String>{};
 
   @override
   void initState() {
     super.initState();
     _service = widget.service ?? UpdatifyService();
     _postsFuture = _loadPosts();
+  }
+
+  /// Reports that [post] was viewed, at most once per post.
+  ///
+  /// View tracking is best-effort: any failure (network, or an unavailable
+  /// device-id plugin) is swallowed so it never disrupts the UI.
+  Future<void> _trackView(UpdatifyPost post) async {
+    if (!widget.enablePostViewTracking) return;
+    if (!_trackedIds.add(post.id)) return;
+    try {
+      final trackingTargetId = await _trackingTargetId;
+      await _service.trackUpdateView(
+        projectId: widget.projectId,
+        updateId: post.id,
+        trackingTargetId: trackingTargetId,
+      );
+    } catch (_) {
+      // Best-effort; allow a retry on a later appearance.
+      _trackedIds.remove(post.id);
+    }
   }
 
   @override
@@ -261,7 +299,7 @@ class _UpdatifyWidgetState extends State<UpdatifyWidget> {
               key: ValueKey(post.id),
               onVisibilityChanged: (info) {
                 if (info.visibleFraction < 0.5) return;
-                _visibilitySet.add(post.id);
+                _trackView(post);
               },
               child: widget.itemBuilder?.call(context, post) ??
                   _PostWidget(post, decoration: widget.itemDecoration),

@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
@@ -35,11 +36,18 @@ void main() {
     // needs path_provider, which has no native impl under flutter_test. Stub it
     // so cache init succeeds and the (unavailable) download fails gracefully
     // into the image error builder instead of throwing.
-    TestWidgetsFlutterBinding.ensureInitialized()
-        .defaultBinaryMessenger
-        .setMockMethodCallHandler(
+    final messenger =
+        TestWidgetsFlutterBinding.ensureInitialized().defaultBinaryMessenger;
+    messenger.setMockMethodCallHandler(
       const MethodChannel('plugins.flutter.io/path_provider'),
       (call) async => tempDir.path,
+    );
+
+    // flutter_udid resolves the tracking id over a platform channel that has no
+    // native impl under flutter_test; stub it with a stable fake.
+    messenger.setMockMethodCallHandler(
+      const MethodChannel('flutter_udid'),
+      (call) async => 'test-device-id',
     );
   });
 
@@ -169,6 +177,70 @@ void main() {
         )
         .first;
     expect(tester.getSize(block).width, 400 - 16 * 2);
+  });
+
+  testWidgets('reports a view once per post that becomes visible',
+      (tester) async {
+    final requests = <http.Request>[];
+    final client = MockClient((request) async {
+      requests.add(request);
+      return request.method == 'GET'
+          ? http.Response(_updatesJson, 200)
+          : http.Response('', 200);
+    });
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: UpdatifyWidget(
+            projectId: 'proj-1',
+            service: UpdatifyService(client: client),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    final trackRequests = requests
+        .where((r) => r.method == 'POST' && r.url.path.endsWith('/track'))
+        .toList();
+    expect(trackRequests, hasLength(1));
+
+    final request = trackRequests.single;
+    expect(
+      request.url.path,
+      '/api/projects/proj-1/updates/'
+      '25af8aa0-7070-4c89-8db3-323c74fa75cf/track',
+    );
+    final body = jsonDecode(request.body) as Map<String, dynamic>;
+    expect(body['tracking_target_id'], isA<String>());
+    expect((body['tracking_target_id'] as String), isNotEmpty);
+  });
+
+  testWidgets('does not report views when tracking is disabled',
+      (tester) async {
+    final requests = <http.Request>[];
+    final client = MockClient((request) async {
+      requests.add(request);
+      return request.method == 'GET'
+          ? http.Response(_updatesJson, 200)
+          : http.Response('', 200);
+    });
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: UpdatifyWidget(
+            projectId: 'proj-1',
+            service: UpdatifyService(client: client),
+            enablePostViewTracking: false,
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(requests.where((r) => r.url.path.endsWith('/track')), isEmpty);
   });
 
   testWidgets('shows a loading indicator while fetching', (tester) async {

@@ -24,7 +24,8 @@ class UpdatifyService {
       : _client = client ?? http.Client(),
         _ownsClient = client == null;
 
-  static const _baseUrl = 'https://updatify.io/api/v1';
+  static const _host = 'https://updatify.io';
+  static const _baseUrl = '$_host/api/v1';
 
   final http.Client _client;
   final bool _ownsClient;
@@ -43,6 +44,23 @@ class UpdatifyService {
     return data
         .map((e) => UpdatifyPost.fromJson(e as Map<String, dynamic>))
         .toList();
+  }
+
+  /// Reports that the update [updateId] was viewed by [trackingTargetId].
+  ///
+  /// Best-effort: throws only on a transport error, which callers typically
+  /// ignore.
+  Future<void> trackUpdateView({
+    required String projectId,
+    required String updateId,
+    required String trackingTargetId,
+  }) async {
+    final uri = Uri.parse('$_host/api/projects/$projectId/updates/$updateId/track');
+    await _client.post(
+      uri,
+      headers: {'Content-Type': 'application/json'},
+      body: jsonEncode({'tracking_target_id': trackingTargetId}),
+    );
   }
 
   /// Releases the underlying [http.Client] if it was created by this instance.
