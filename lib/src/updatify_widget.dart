@@ -1,3 +1,4 @@
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/date_symbol_data_local.dart' show initializeDateFormatting;
 import 'package:intl/intl.dart' show DateFormat;
@@ -10,6 +11,7 @@ import 'package:visibility_detector/visibility_detector.dart';
 
 export 'package:updatify_flutter/src/models/updatify_post.dart';
 export 'package:updatify_flutter/src/styles/updatify_post_decoration.dart';
+export 'package:updatify_flutter/src/updatify_service.dart';
 
 /// Displays a dialog containing a list of Updatify posts fetched from the API.
 ///
@@ -45,6 +47,8 @@ export 'package:updatify_flutter/src/styles/updatify_post_decoration.dart';
 ///   - [contentMargin]: Margin around the content area of the dialog.
 ///   - [width]: Width of the dialog content; defaults to the maximum width
 ///     allowed by the dialog constraints.
+///   - [service]: Optional service used to fetch posts. When omitted, the
+///     widget creates and owns its own [UpdatifyService].
 Future<void> showUpdatifyDialog(
   BuildContext context, {
   required String projectId,
@@ -73,6 +77,7 @@ Future<void> showUpdatifyDialog(
   EdgeInsetsGeometry? contentPadding,
   EdgeInsetsGeometry? contentMargin,
   double? width,
+  UpdatifyService? service,
 }) {
   return showDialog(
     context: context,
@@ -123,6 +128,7 @@ Future<void> showUpdatifyDialog(
         width: width ?? double.maxFinite,
         child: UpdatifyWidget(
           projectId: projectId,
+          service: service,
           itemDecoration: itemDecoration,
           itemBuilder: itemBuilder,
           dividerBuilder: dividerBuilder,
@@ -154,11 +160,18 @@ class UpdatifyWidget extends StatefulWidget {
     this.physics,
     this.shrinkWrap = false,
     this.padding,
+    this.service,
     super.key,
   });
 
   /// The unique identifier of the Updatify project.
   final String projectId;
+
+  /// Optional service used to fetch posts.
+  ///
+  /// When omitted, the widget creates and owns its own [UpdatifyService].
+  /// Supply one to customize networking or to inject a mock in tests.
+  final UpdatifyService? service;
 
   /// Decoration configuration for each post.
   final UpdatifyPostDecoration itemDecoration;
@@ -190,21 +203,34 @@ class UpdatifyWidget extends StatefulWidget {
 
 class _UpdatifyWidgetState extends State<UpdatifyWidget> {
   late Future<List<UpdatifyPost>> _postsFuture;
+  late UpdatifyService _service;
 
   static final _visibilitySet = <String>{};
 
   @override
   void initState() {
     super.initState();
+    _service = widget.service ?? UpdatifyService();
     _postsFuture = _loadPosts();
   }
 
   @override
   void didUpdateWidget(UpdatifyWidget oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.projectId != widget.projectId) {
+    if (oldWidget.service != widget.service) {
+      if (oldWidget.service == null) _service.dispose();
+      _service = widget.service ?? UpdatifyService();
+      _postsFuture = _loadPosts();
+    } else if (oldWidget.projectId != widget.projectId) {
       _postsFuture = _loadPosts();
     }
+  }
+
+  @override
+  void dispose() {
+    // Only dispose services we created; a caller-supplied one is theirs.
+    if (widget.service == null) _service.dispose();
+    super.dispose();
   }
 
   Future<List<UpdatifyPost>> _loadPosts() async {
@@ -212,7 +238,7 @@ class _UpdatifyWidgetState extends State<UpdatifyWidget> {
     // otherwise `DateFormat` throws `LocaleDataException` under non-en_US
     // locales when the host app hasn't initialized formatting itself.
     await initializeDateFormatting();
-    return UpdatifyService.fetchPosts(widget.projectId);
+    return _service.fetchPosts(widget.projectId);
   }
 
   @override
@@ -235,7 +261,7 @@ class _UpdatifyWidgetState extends State<UpdatifyWidget> {
               key: ValueKey(post.id),
               onVisibilityChanged: (info) {
                 if (info.visibleFraction < 0.5) return;
-                if (_visibilitySet.add(post.id)) print(post.id);
+                _visibilitySet.add(post.id);
               },
               child: widget.itemBuilder?.call(context, post) ??
                   _PostWidget(post, decoration: widget.itemDecoration),
@@ -304,8 +330,8 @@ class _PostWidget extends StatelessWidget {
         if (post.imageUrl != null)
           Padding(
             padding: decoration.imagePadding,
-            child: Image.network(
-              post.imageUrl!,
+            child: Image(
+              image: CachedNetworkImageProvider(post.imageUrl!),
               fit: BoxFit.fitWidth,
               loadingBuilder: decoration.imageLoadingBuilder ?? _buildLoader,
               errorBuilder: decoration.imageErrorBuilder ?? _buildErrorWidget,
