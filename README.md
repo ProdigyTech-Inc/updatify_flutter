@@ -28,3 +28,34 @@ void main() {
   );
 }
 ```
+
+### Opening links
+
+Links in post bodies open in the device's default browser via
+[`url_launcher`](https://pub.dev/packages/url_launcher). For this to work in
+release builds, the host app must declare the appropriate platform config:
+
+**iOS** — add to `ios/Runner/Info.plist`:
+
+```xml
+<key>LSApplicationQueriesSchemes</key>
+<array>
+  <string>https</string>
+  <string>http</string>
+</array>
+```
+
+**Android** — add to `android/app/src/main/AndroidManifest.xml`, as a direct
+child of the `<manifest>` element:
+
+```xml
+<queries>
+  <intent>
+    <action android:name="android.intent.action.VIEW" />
+    <data android:scheme="https" />
+  </intent>
+</queries>
+```
+
+See the [`url_launcher` docs](https://pub.dev/packages/url_launcher#configuration)
+for details.

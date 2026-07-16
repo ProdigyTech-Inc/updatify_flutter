@@ -13,6 +13,7 @@ dependencies:
   http: ^1.2.0
   intl: any
   markdown_rich_text: ^0.1.1
+  url_launcher: ^6.3.0
   visibility_detector: ^0.4.0+2
 
 dev_dependencies:

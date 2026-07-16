@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:intl/date_symbol_data_local.dart' show initializeDateFormatting;
 import 'package:intl/intl.dart' show DateFormat;
 import 'package:markdown_rich_text/markdown_rich_text.dart';
+import 'package:url_launcher/url_launcher.dart';
 import 'package:updatify_flutter/src/models/updatify_post.dart';
 import 'package:updatify_flutter/src/styles/updatify_post_decoration.dart';
 import 'package:updatify_flutter/src/updatify_service.dart';
@@ -313,6 +314,7 @@ class _PostWidget extends StatelessWidget {
                 text: post.body!.replaceAll('\n', '<br/>'),
               ),
               textAlign: decoration.bodyAlign,
+              onLinkTap: _openLink,
               styleSheet: MarkdownStyleSheet(
                 p: const TextStyle(fontSize: 14).merge(decoration.bodyStyle),
                 h1: const TextStyle(fontSize: 30, fontWeight: FontWeight.bold),
@@ -373,6 +375,12 @@ class _PostWidget extends StatelessWidget {
         ChipPosition.trailing => children.reversed.toList(),
       },
     );
+  }
+
+  Future<void> _openLink(String url) async {
+    final uri = Uri.tryParse(url);
+    if (uri == null) return;
+    await launchUrl(uri, mode: LaunchMode.externalApplication);
   }
 
   Widget _buildLoader(
