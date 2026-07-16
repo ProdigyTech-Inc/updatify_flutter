@@ -64,6 +64,113 @@ void main() {
     expect(find.textContaining('Alex Sinelnikov'), findsOneWidget);
   });
 
+  testWidgets('labels each post type with its chip', (tester) async {
+    const json = '''
+{
+  "data": [
+    {"id":"1","post_type":"update","created_at":"2026-01-01T00:00:00Z","title":"A"},
+    {"id":"2","post_type":"announcement","created_at":"2026-01-01T00:00:00Z","title":"B"},
+    {"id":"3","post_type":"bugfix","created_at":"2026-01-01T00:00:00Z","title":"C"},
+    {"id":"4","post_type":"feature_highlight","created_at":"2026-01-01T00:00:00Z","title":"D"}
+  ]
+}
+''';
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: UpdatifyWidget(
+            projectId: 'p1',
+            service: _serviceReturning(json),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Update'), findsOneWidget);
+    expect(find.text('Announcement'), findsOneWidget);
+    expect(find.text('Bug Fix'), findsOneWidget);
+    expect(find.text('Feature Highlight'), findsOneWidget);
+  });
+
+  testWidgets('breaks HTML block elements onto separate lines',
+      (tester) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: UpdatifyWidget(
+            projectId: 'p1',
+            service: _serviceReturning(_updatesJson),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    // The body renders as a single RichText containing the heading text plus
+    // the list items as placeholder (WidgetSpan) glyphs. The heading must be
+    // separated from the first list item by a line break, not joined to it.
+    final body = tester
+        .widgetList<RichText>(find.byType(RichText))
+        .map((r) => r.text)
+        .firstWhere((s) => s.toPlainText().contains('under-the-hood'));
+    final plain = body.toPlainText();
+
+    final headingEnd = plain.indexOf('upgrades:') + 'upgrades:'.length;
+    final firstItem = plain.indexOf('￼'); // first list item WidgetSpan
+    expect(firstItem, greaterThan(headingEnd));
+    expect(plain.substring(headingEnd, firstItem), contains('\n'));
+  });
+
+  testWidgets('renders a full-width code block', (tester) async {
+    const json = '''
+{
+  "data": [
+    {
+      "id": "1",
+      "post_type": "update",
+      "created_at": "2026-01-01T00:00:00Z",
+      "title": "T",
+      "body": "<p>Intro</p><pre><code>final answer = 42;</code></pre>"
+    }
+  ]
+}
+''';
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: SizedBox(
+            width: 400,
+            child: UpdatifyWidget(
+              projectId: 'p1',
+              service: _serviceReturning(json),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    // The code content renders...
+    final code = tester
+        .widgetList<RichText>(find.byType(RichText))
+        .map((r) => r.text.toPlainText())
+        .where((t) => t.contains('final answer = 42;'));
+    expect(code, isNotEmpty);
+
+    // ...and its container spans the body width (400 minus the body padding
+    // of 16 on each side = 368), rather than shrinking to the text.
+    final block = find
+        .ancestor(
+          of: find.text('final answer = 42;', findRichText: true),
+          matching: find.byType(Container),
+        )
+        .first;
+    expect(tester.getSize(block).width, 400 - 16 * 2);
+  });
+
   testWidgets('shows a loading indicator while fetching', (tester) async {
     final completer = Completer<http.Response>();
     final service = UpdatifyService(client: MockClient((_) => completer.future));

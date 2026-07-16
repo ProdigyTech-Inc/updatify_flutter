@@ -1,6 +1,8 @@
 enum PostType {
-  bugfix,
   update,
+  announcement,
+  bugfix,
+  featureHighlight,
 }
 
 class UpdatifyPost {
@@ -27,6 +29,8 @@ class UpdatifyPost {
       id: json['id'] as String,
       type: switch (json['post_type'] as String?) {
         'bugfix' => PostType.bugfix,
+        'announcement' => PostType.announcement,
+        'feature_highlight' => PostType.featureHighlight,
         _ => PostType.update,
       },
       createdAt: DateTime.parse(json['created_at'] as String),

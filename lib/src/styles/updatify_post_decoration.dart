@@ -1,6 +1,20 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 
+import '../models/updatify_post.dart';
+
 typedef DateStringFormatter = String Function(DateTime);
+
+/// Default base color for each [PostType]'s chip.
+///
+/// The color is used both for the chip's text and, tinted, for its background
+/// and border.
+const Map<PostType, Color> kDefaultChipColors = {
+  PostType.update: Color(0xFF2563EB), // blue
+  PostType.announcement: Color(0xFF16A34A), // green
+  PostType.bugfix: Color(0xFFCA8A04), // yellow
+  PostType.featureHighlight: Color(0xFF0D9488), // teal
+};
 
 /// Enum representing the position of a chip in the UI.
 enum ChipPosition {
@@ -37,6 +51,8 @@ class UpdatifyPostDecoration {
       vertical: 8,
       horizontal: 16,
     ),
+    this.codeStyle,
+    this.codeBlockDecoration,
     this.dateFormatter,
     this.chipStyle,
     this.chipDecoration,
@@ -45,6 +61,7 @@ class UpdatifyPostDecoration {
       horizontal: 8,
     ),
     this.chipPosition = ChipPosition.leading,
+    this.chipColors = kDefaultChipColors,
   });
 
   /// The text style for the header.
@@ -89,6 +106,17 @@ class UpdatifyPostDecoration {
   /// The padding for the body.
   final EdgeInsetsGeometry bodyPadding;
 
+  /// The text style for inline code and code blocks.
+  ///
+  /// Merged onto a monospace default. Applies to both `` `inline` `` code and
+  /// fenced/indented code blocks.
+  final TextStyle? codeStyle;
+
+  /// The decoration for the code block container.
+  ///
+  /// Defaults to a rounded, theme-tinted surface.
+  final Decoration? codeBlockDecoration;
+
   /// Formatter for converting DateTime objects to Strings.
   final DateStringFormatter? dateFormatter;
 
@@ -103,6 +131,15 @@ class UpdatifyPostDecoration {
 
   /// The position of the chip (leading or trailing).
   final ChipPosition chipPosition;
+
+  /// The base color of the chip for each [PostType].
+  ///
+  /// Used for the chip's text and, tinted, for its background and border. On
+  /// dark surfaces the text is lightened and the tint strengthened for
+  /// contrast. A type absent from the map falls back to the
+  /// [kDefaultChipColors] value. Overridden by [chipStyle] (text) and
+  /// [chipDecoration] (background/border) when those are provided.
+  final Map<PostType, Color> chipColors;
 
   @override
   bool operator ==(Object other) {
@@ -122,11 +159,14 @@ class UpdatifyPostDecoration {
         other.bodyStyle == bodyStyle &&
         other.bodyAlign == bodyAlign &&
         other.bodyPadding == bodyPadding &&
+        other.codeStyle == codeStyle &&
+        other.codeBlockDecoration == codeBlockDecoration &&
         other.dateFormatter == dateFormatter &&
         other.chipStyle == chipStyle &&
         other.chipDecoration == chipDecoration &&
         other.chipPadding == chipPadding &&
-        other.chipPosition == chipPosition;
+        other.chipPosition == chipPosition &&
+        mapEquals(other.chipColors, chipColors);
   }
 
   @override
@@ -144,11 +184,16 @@ class UpdatifyPostDecoration {
         imageErrorBuilder,
         bodyStyle,
         bodyAlign,
+        codeStyle,
+        codeBlockDecoration,
         bodyPadding,
         dateFormatter,
         chipStyle,
         chipDecoration,
         chipPadding,
         chipPosition,
+        Object.hashAllUnordered(
+          chipColors.entries.map((e) => Object.hash(e.key, e.value)),
+        ),
       ]);
 }

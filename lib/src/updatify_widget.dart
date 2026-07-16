@@ -309,9 +309,9 @@ class _PostWidget extends StatelessWidget {
                 DefaultTextStyle(
                   style: TextStyle(
                     fontSize: 12,
-                    color: Colors.blueGrey.shade700,
+                    color: Theme.of(context).colorScheme.onSurfaceVariant,
                   ).merge(decoration.headerStyle),
-                  child: _buildHeader(),
+                  child: _buildHeader(context),
                 ),
                 // TITLE
                 Text(
@@ -343,7 +343,7 @@ class _PostWidget extends StatelessWidget {
             padding: decoration.bodyPadding,
             child: MarkdownRichText(
               MarkdownTextSpan(
-                text: post.body!.replaceAll('\n', '<br/>'),
+                text: _prepareBody(post.body!),
               ),
               textAlign: decoration.bodyAlign,
               onLinkTap: _openLink,
@@ -352,6 +352,26 @@ class _PostWidget extends StatelessWidget {
                 h1: const TextStyle(fontSize: 30, fontWeight: FontWeight.bold),
                 h2: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
                 h3: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+                code: const TextStyle(fontFamily: 'monospace', fontSize: 13)
+                    .copyWith(
+                      backgroundColor:
+                          Theme.of(context).colorScheme.surfaceContainerHighest,
+                    )
+                    .merge(decoration.codeStyle),
+                codeblock: MarkdownCodeBlockStyle(
+                  textStyle:
+                      const TextStyle(fontFamily: 'monospace', fontSize: 13)
+                          .merge(decoration.codeStyle),
+                  // A non-null alignment makes the container expand to the full
+                  // available width instead of shrinking to its content.
+                  alignment: Alignment.centerLeft,
+                  decoration: decoration.codeBlockDecoration ??
+                      BoxDecoration(
+                        color:
+                            Theme.of(context).colorScheme.surfaceContainerHighest,
+                        borderRadius: BorderRadius.circular(6),
+                      ),
+                ),
                 stylesExtension: const {
                   'u': TextStyle(decoration: TextDecoration.underline),
                 },
@@ -362,19 +382,27 @@ class _PostWidget extends StatelessWidget {
     );
   }
 
-  Widget _buildHeader() {
+  Widget _buildHeader(BuildContext context) {
     final dateFormatter = decoration.dateFormatter ?? DateFormat.yMMMd().format;
-    final chipColor = switch (post.type) {
-      PostType.bugfix => const Color(0xFFEF4444),
-      PostType.update => const Color(0xFF1D4ED8),
-    };
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final baseColor = decoration.chipColors[post.type] ??
+        kDefaultChipColors[post.type] ??
+        const Color(0xFF1D4ED8);
+    // On dark surfaces the base hues are too low-contrast, so lighten the text
+    // and strengthen the background/border tint. In light mode the base color
+    // reads well as-is with a faint tint.
+    final chipTextColor =
+        isDark ? Color.lerp(baseColor, Colors.white, 0.4)! : baseColor;
+    final chipBackgroundColor =
+        baseColor.withValues(alpha: isDark ? 0.22 : 0.04);
+    final chipBorderColor = baseColor.withValues(alpha: isDark ? 0.5 : 0.16);
     final children = [
       DecoratedBox(
         decoration: decoration.chipDecoration ??
             BoxDecoration(
-              color: chipColor.withValues(alpha: 0.04),
+              color: chipBackgroundColor,
               border: Border.all(
-                color: chipColor.withValues(alpha: 0.16),
+                color: chipBorderColor,
               ),
               borderRadius: BorderRadius.circular(6),
             ),
@@ -382,11 +410,13 @@ class _PostWidget extends StatelessWidget {
           padding: decoration.chipPadding,
           child: Text(
             switch (post.type) {
-              PostType.bugfix => 'Bug Fix',
               PostType.update => 'Update',
+              PostType.announcement => 'Announcement',
+              PostType.bugfix => 'Bug Fix',
+              PostType.featureHighlight => 'Feature Highlight',
             },
             style: TextStyle(
-              color: chipColor,
+              color: chipTextColor,
             ).merge(decoration.chipStyle),
           ),
         ),
@@ -407,6 +437,27 @@ class _PostWidget extends StatelessWidget {
         ChipPosition.trailing => children.reversed.toList(),
       },
     );
+  }
+
+  /// Matches block-level closing tags after which content should break onto a
+  /// new line.
+  static final _blockCloseTag = RegExp(
+    r'</(?:p|h[1-6]|ul|ol|li|blockquote|pre|div)>',
+    caseSensitive: false,
+  );
+
+  /// Prepares a post body for [MarkdownRichText].
+  ///
+  /// Rich-text-editor HTML arrives as a single line, and the renderer only
+  /// breaks lines on explicit separators. For HTML bodies we insert a newline
+  /// after each block-level closing tag so headings and paragraphs land on
+  /// their own lines; newlines inside list items are ignored by the renderer,
+  /// so lists are unaffected. Plain-text bodies keep their explicit newlines.
+  static String _prepareBody(String body) {
+    if (_blockCloseTag.hasMatch(body)) {
+      return body.replaceAllMapped(_blockCloseTag, (m) => '${m[0]}\n');
+    }
+    return body.replaceAll('\n', '<br/>');
   }
 
   Future<void> _openLink(String url) async {
