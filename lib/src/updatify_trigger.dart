@@ -1,0 +1,357 @@
+import 'package:flutter/material.dart';
+import 'package:updatify_flutter/src/updatify_prefs.dart';
+import 'package:updatify_flutter/src/updatify_widget.dart';
+
+/// Builds the trigger's visible control.
+///
+/// [hasNewUpdates] is `true` when posts exist that are newer than the last time
+/// the updates dialog was opened, letting you render a ping/badge. Wire
+/// [openUpdates] to the control's tap handler to show the updates dialog.
+typedef UpdatifyTriggerBuilder = Widget Function(
+  BuildContext context,
+  bool hasNewUpdates,
+  VoidCallback openUpdates,
+);
+
+/// A tappable control that opens the Updatify updates dialog and signals when
+/// unseen updates are available.
+///
+/// It encapsulates the [showUpdatifyDialog] call (and forwards all of its
+/// customization) while checking, on build, whether posts newer than the last
+/// opened time exist. Use [builder] to render your own icon/button and surface
+/// the "new updates" state however you like; when omitted a bell [IconButton]
+/// with a small badge dot is shown.
+///
+/// ```dart
+/// UpdatifyTrigger(
+///   projectId: '...',
+///   borderRadius: BorderRadius.circular(8),
+///   builder: (context, hasNewUpdates, openUpdates) => IconButton(
+///     onPressed: openUpdates,
+///     icon: Badge(
+///       isLabelVisible: hasNewUpdates,
+///       child: const Icon(Icons.notifications_outlined),
+///     ),
+///   ),
+/// )
+/// ```
+class UpdatifyTrigger extends StatefulWidget {
+  /// Creates an [UpdatifyTrigger].
+  ///
+  /// The [projectId] parameter is required. All remaining parameters mirror
+  /// [showUpdatifyDialog] and are forwarded to it when the dialog opens.
+  const UpdatifyTrigger({
+    required this.projectId,
+    this.builder,
+    this.alwaysShowIndicator = false,
+    this.service,
+    this.itemDecoration = const UpdatifyPostDecoration(),
+    this.itemBuilder,
+    this.dividerBuilder,
+    this.controller,
+    this.reverse = false,
+    this.physics,
+    this.backgroundColor,
+    this.elevation,
+    this.shape,
+    this.borderRadius,
+    this.insetPadding,
+    this.semanticLabel,
+    this.barrierDismissible = true,
+    this.barrierColor,
+    this.barrierLabel,
+    this.title,
+    this.titleStyle,
+    this.titlePadding,
+    this.titleDecoration,
+    this.showCloseButton = true,
+    this.closeButtonColor,
+    this.closeButtonStyle,
+    this.contentPadding,
+    this.contentMargin,
+    this.width,
+    this.enablePostViewTracking = true,
+    super.key,
+  });
+
+  /// The unique identifier of the Updatify project.
+  final String projectId;
+
+  /// Builds the visible control. When omitted a bell [IconButton] with a badge
+  /// dot (shown while [UpdatifyTriggerBuilder]'s `hasNewUpdates` is `true`) is
+  /// used.
+  final UpdatifyTriggerBuilder? builder;
+
+  /// When `true`, the "new updates" indicator is always shown, regardless of
+  /// whether newer posts actually exist. Useful for previewing the indicator
+  /// during development.
+  final bool alwaysShowIndicator;
+
+  /// Optional service used to fetch posts and open the dialog.
+  ///
+  /// When omitted, the widget creates and owns its own [UpdatifyService].
+  final UpdatifyService? service;
+
+  /// Decoration configuration for each post in the dialog.
+  final UpdatifyPostDecoration itemDecoration;
+
+  /// Optional custom builder to create a widget for each post.
+  final Widget Function(BuildContext, UpdatifyPost)? itemBuilder;
+
+  /// Optional builder for the divider between posts.
+  final WidgetBuilder? dividerBuilder;
+
+  /// Optional controller for the dialog list view scrolling.
+  final ScrollController? controller;
+
+  /// If true, the list is displayed in reverse order.
+  final bool reverse;
+
+  /// Optional scroll physics for the dialog list view.
+  final ScrollPhysics? physics;
+
+  /// Background color of the dialog.
+  final Color? backgroundColor;
+
+  /// Elevation (shadow) value of the dialog.
+  final double? elevation;
+
+  /// Shape border of the dialog.
+  final ShapeBorder? shape;
+
+  /// Convenience for rounding the dialog corners. Ignored if [shape] is
+  /// provided.
+  final BorderRadiusGeometry? borderRadius;
+
+  /// Padding around the dialog inset.
+  final EdgeInsets? insetPadding;
+
+  /// Semantic label for the dialog, for accessibility purposes.
+  final String? semanticLabel;
+
+  /// Indicates if tapping outside dismisses the dialog.
+  final bool barrierDismissible;
+
+  /// Color for the modal barrier.
+  final Color? barrierColor;
+
+  /// Semantic label for the modal barrier.
+  final String? barrierLabel;
+
+  /// Title text for the dialog.
+  final String? title;
+
+  /// Text style for the dialog title.
+  final TextStyle? titleStyle;
+
+  /// Padding for the dialog title container.
+  final EdgeInsetsGeometry? titlePadding;
+
+  /// Decoration for the dialog title container.
+  final Decoration? titleDecoration;
+
+  /// Determines whether a close button is displayed in the dialog.
+  final bool showCloseButton;
+
+  /// Color of the dialog close button.
+  final Color? closeButtonColor;
+
+  /// Style for the dialog close button.
+  final ButtonStyle? closeButtonStyle;
+
+  /// Padding inside the content area of the dialog.
+  final EdgeInsetsGeometry? contentPadding;
+
+  /// Margin around the content area of the dialog.
+  final EdgeInsetsGeometry? contentMargin;
+
+  /// Width of the dialog content.
+  final double? width;
+
+  /// Whether to report a view for each post the first time it appears.
+  final bool enablePostViewTracking;
+
+  /// Clears the stored last-opened time for [projectId] so a freshly built
+  /// [UpdatifyTrigger] treats all current updates as unseen and shows the
+  /// indicator again. Handy for demos and tests.
+  static Future<void> resetLastViewed(String projectId) =>
+      UpdatifyPrefs.clearLastOpened(projectId);
+
+  @override
+  State<UpdatifyTrigger> createState() => _UpdatifyTriggerState();
+}
+
+class _UpdatifyTriggerState extends State<UpdatifyTrigger> {
+  late UpdatifyService _service;
+
+  bool _hasNewUpdates = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _service = widget.service ?? UpdatifyService();
+    _check();
+  }
+
+  @override
+  void didUpdateWidget(UpdatifyTrigger oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.service != widget.service) {
+      if (oldWidget.service == null) _service.dispose();
+      _service = widget.service ?? UpdatifyService();
+      _check();
+    } else if (oldWidget.projectId != widget.projectId) {
+      _check();
+    }
+  }
+
+  @override
+  void dispose() {
+    if (widget.service == null) _service.dispose();
+    super.dispose();
+  }
+
+  /// Asks the API how many updates exist since this project was last opened and
+  /// toggles the indicator accordingly.
+  ///
+  /// Runs asynchronously; the indicator appears once the count comes back. When
+  /// never opened, counts from the epoch so any existing update lights it up.
+  /// Best-effort: a failure leaves the indicator off rather than surfacing an
+  /// error.
+  Future<void> _check() async {
+    var hasNew = false;
+    try {
+      final since = await UpdatifyPrefs.lastOpened(widget.projectId) ??
+          DateTime.fromMillisecondsSinceEpoch(0);
+      final count = await _service.countUpdatesSince(widget.projectId, since);
+      hasNew = count > 0;
+    } catch (_) {
+      hasNew = false;
+    }
+    if (mounted) setState(() => _hasNewUpdates = hasNew);
+  }
+
+  Future<void> _openUpdates() async {
+    await showUpdatifyDialog(
+      context,
+      projectId: widget.projectId,
+      // Reuse this widget's service so the dialog shares one HTTP client;
+      // passing it means the dialog treats it as caller-owned and won't dispose
+      // it out from under us.
+      service: _service,
+      itemDecoration: widget.itemDecoration,
+      itemBuilder: widget.itemBuilder,
+      dividerBuilder: widget.dividerBuilder,
+      controller: widget.controller,
+      reverse: widget.reverse,
+      physics: widget.physics,
+      backgroundColor: widget.backgroundColor,
+      elevation: widget.elevation,
+      shape: widget.shape,
+      borderRadius: widget.borderRadius,
+      insetPadding: widget.insetPadding,
+      semanticLabel: widget.semanticLabel,
+      barrierDismissible: widget.barrierDismissible,
+      barrierColor: widget.barrierColor,
+      barrierLabel: widget.barrierLabel,
+      title: widget.title,
+      titleStyle: widget.titleStyle,
+      titlePadding: widget.titlePadding,
+      titleDecoration: widget.titleDecoration,
+      showCloseButton: widget.showCloseButton,
+      closeButtonColor: widget.closeButtonColor,
+      closeButtonStyle: widget.closeButtonStyle,
+      contentPadding: widget.contentPadding,
+      contentMargin: widget.contentMargin,
+      width: widget.width,
+      enablePostViewTracking: widget.enablePostViewTracking,
+    );
+    // The dialog stamps a fresh last-opened time as it opens; re-check so the
+    // "new updates" indicator clears once it has been seen.
+    await _check();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final builder = widget.builder ?? _defaultBuilder;
+    final hasNewUpdates = widget.alwaysShowIndicator || _hasNewUpdates;
+    return builder(context, hasNewUpdates, _openUpdates);
+  }
+
+  Widget _defaultBuilder(
+    BuildContext context,
+    bool hasNewUpdates,
+    VoidCallback openUpdates,
+  ) {
+    return IconButton(
+      onPressed: openUpdates,
+      icon: Stack(
+        clipBehavior: Clip.none,
+        children: [
+          const Icon(Icons.notifications_outlined),
+          if (hasNewUpdates)
+            const Positioned(
+              top: -1,
+              right: -1,
+              child: _PingDot(),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+/// A small solid dot with a repeating expanding/fading ring behind it, used as
+/// the default "new updates" indicator.
+class _PingDot extends StatefulWidget {
+  const _PingDot();
+
+  @override
+  State<_PingDot> createState() => _PingDotState();
+}
+
+class _PingDotState extends State<_PingDot>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _controller = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 1400),
+  )..repeat();
+
+  static const _size = 8.0;
+  static const _color = Color(0xFFEF4444);
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    const dot = SizedBox(
+      width: _size,
+      height: _size,
+      child: DecoratedBox(
+        decoration: BoxDecoration(color: _color, shape: BoxShape.circle),
+      ),
+    );
+    return Stack(
+      alignment: Alignment.center,
+      clipBehavior: Clip.none,
+      children: [
+        AnimatedBuilder(
+          animation: _controller,
+          builder: (context, child) {
+            final t = _controller.value;
+            return Opacity(
+              opacity: (1 - t) * 0.75,
+              child: Transform.scale(scale: 1 + t * 1.5, child: child),
+            );
+          },
+          child: dot,
+        ),
+        dot,
+      ],
+    );
+  }
+}

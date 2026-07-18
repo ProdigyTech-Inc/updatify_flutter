@@ -46,6 +46,25 @@ class UpdatifyService {
         .toList();
   }
 
+  /// Returns the number of published updates for [projectId] created after
+  /// [since].
+  ///
+  /// Backs the trigger's "new updates" indicator without fetching the full
+  /// post list.
+  Future<int> countUpdatesSince(String projectId, DateTime since) async {
+    final seconds = since.millisecondsSinceEpoch ~/ 1000;
+    final uri = Uri.parse('$_baseUrl/projects/$projectId/updates_since')
+        .replace(queryParameters: {'time': '$seconds'});
+    final response = await _client.get(uri);
+
+    if (response.statusCode != 200) {
+      throw Exception('Failed to load updates count: ${response.statusCode}');
+    }
+
+    final Map<String, dynamic> json = jsonDecode(response.body);
+    return json['result'] as int;
+  }
+
   /// Reports that the update [updateId] was viewed by [trackingTargetId].
   ///
   /// Best-effort: throws only on a transport error, which callers typically

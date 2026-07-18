@@ -5,7 +5,64 @@ showcasing project updates, enhancing user engagement and communication.
 
 For more info visit the Updatify [website](https://updatify.io).
 
-### Usage example
+### Screenshots
+
+| Desktop | Mobile |
+| --- | --- |
+| ![Updatify on desktop](https://raw.githubusercontent.com/ProdigyTech-Inc/updatify_flutter/main/screenshots/desktop.png) | ![Updatify on mobile](https://raw.githubusercontent.com/ProdigyTech-Inc/updatify_flutter/main/screenshots/mobile.png) |
+
+### Trigger button (recommended)
+
+`UpdatifyTrigger` is a drop-in button that opens the updates dialog and shows a
+"new updates" indicator when there are posts the user hasn't seen yet. It's the
+most idiomatic way to surface Updatify in an app bar or toolbar:
+
+```dart
+import 'package:updatify_flutter/updatify_flutter.dart';
+
+AppBar(
+  actions: [
+    UpdatifyTrigger(projectId: 'your_project_id'),
+  ],
+)
+```
+
+On build it asks the API how many updates exist since the dialog was last opened
+and, if any, shows a pulsing indicator. Opening the dialog records the current
+time, so the indicator clears once the updates have been seen. It accepts every
+`showUpdatifyDialog` customization (`borderRadius`, `width`, `title`,
+`itemDecoration`, …) and forwards them to the dialog it opens.
+
+By default it renders a bell `IconButton` with a red ping. Supply a `builder` to
+render your own control and place the indicator however you like:
+
+```dart
+UpdatifyTrigger(
+  projectId: projectId,
+  borderRadius: BorderRadius.circular(8),
+  builder: (context, hasNewUpdates, openUpdates) => IconButton(
+    onPressed: openUpdates,
+    icon: Badge(
+      isLabelVisible: hasNewUpdates,
+      child: const Icon(Icons.notifications_outlined),
+    ),
+  ),
+)
+```
+
+| Parameter | Effect |
+| --- | --- |
+| `builder` | Renders the control from `(context, hasNewUpdates, openUpdates)`. Defaults to a bell icon with a ping. |
+| `alwaysShowIndicator` | Forces the indicator on regardless of unseen updates. Useful for previewing. |
+| *(dialog options)* | All `showUpdatifyDialog` parameters below are accepted and forwarded. |
+
+To mark updates as unseen again (e.g. in tests or demos), call
+`UpdatifyTrigger.resetLastViewed(projectId)`, then rebuild the trigger.
+
+### Manual trigger
+
+To open the dialog yourself — for example from an existing button — call
+`showUpdatifyDialog`:
 
 ```dart
 import 'package:updatify_flutter/updatify_flutter.dart';

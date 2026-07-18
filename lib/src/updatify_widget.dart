@@ -7,6 +7,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:updatify_flutter/src/models/updatify_post.dart';
 import 'package:updatify_flutter/src/styles/updatify_post_decoration.dart';
+import 'package:updatify_flutter/src/updatify_prefs.dart';
 import 'package:updatify_flutter/src/updatify_service.dart';
 import 'package:uuid/uuid.dart';
 import 'package:visibility_detector/visibility_detector.dart';
@@ -14,6 +15,7 @@ import 'package:visibility_detector/visibility_detector.dart';
 export 'package:updatify_flutter/src/models/updatify_post.dart';
 export 'package:updatify_flutter/src/styles/updatify_post_decoration.dart';
 export 'package:updatify_flutter/src/updatify_service.dart';
+export 'package:updatify_flutter/src/updatify_trigger.dart';
 
 /// Displays a dialog containing a list of Updatify posts fetched from the API.
 ///
@@ -246,6 +248,13 @@ class _UpdatifyWidgetState extends State<UpdatifyWidget> {
     super.initState();
     _service = widget.service ?? UpdatifyService();
     _postsFuture = _loadPosts();
+    _saveLastOpened();
+  }
+
+  Future<void> _saveLastOpened() async {
+    try {
+      await UpdatifyPrefs.setLastOpenedNow(widget.projectId);
+    } catch (_) {}
   }
 
   /// Reports that [post] was viewed, at most once per post.

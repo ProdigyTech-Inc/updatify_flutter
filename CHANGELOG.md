@@ -1,3 +1,14 @@
+## 1.1.0
+
+* Added `UpdatifyTrigger`, a drop-in button that opens the updates dialog and
+  shows a "new updates" indicator when unseen posts exist. It forwards every
+  `showUpdatifyDialog` customization, supports a `builder` for rendering a
+  custom control/indicator, and an `alwaysShowIndicator` flag for previewing.
+* The trigger detects unseen updates via the new
+  `UpdatifyService.countUpdatesSince`, backed by the `updates_since` API, and
+  records when a project's updates were last opened. Opening the dialog clears
+  the indicator; `UpdatifyTrigger.resetLastViewed` resets it.
+
 ## 1.0.3
 
 * Updated dependencies.
