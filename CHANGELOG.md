@@ -1,3 +1,7 @@
+## 1.2.0
+
+* Added `PingColor property` which allows to override default red ping color. Also provided a list of predefined ones - `PingColor.red`, `PingColor.yellow`, `PingColor.green`, `PingColor.blue`.
+
 ## 1.1.0
 
 * Added `UpdatifyTrigger`, a drop-in button that opens the updates dialog and

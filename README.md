@@ -5,7 +5,7 @@ showcasing project updates, enhancing user engagement and communication.
 
 For more info visit the Updatify [website](https://updatify.io).
 
-### Screenshots
+### Screenshots(default styles)
 
 | Desktop | Mobile |
 | --- | --- |
@@ -53,6 +53,7 @@ UpdatifyTrigger(
 | Parameter | Effect |
 | --- | --- |
 | `builder` | Renders the control from `(context, hasNewUpdates, openUpdates)`. Defaults to a bell icon with a ping. |
+| `pingColor` | Color of the default ping. A `PingColor` preset (`red`, `yellow`, `green`, `blue`) or any custom `Color`. Defaults to `PingColor.red`. |
 | `alwaysShowIndicator` | Forces the indicator on regardless of unseen updates. Useful for previewing. |
 | *(dialog options)* | All `showUpdatifyDialog` parameters below are accepted and forwarded. |
 
@@ -61,7 +62,7 @@ To mark updates as unseen again (e.g. in tests or demos), call
 
 ### Manual trigger
 
-To open the dialog yourself — for example from an existing button — call
+To open the dialog yourself, for example from an existing button, call
 `showUpdatifyDialog`:
 
 ```dart
@@ -88,15 +89,32 @@ void main() {
 
 ### Styling
 
+#### Theming
+
+The widget follows your app's `ThemeData`. Post title and body text, the
+header/meta text, code block backgrounds, the divider between posts, the dialog
+surface, and the "Powered by" footer all read from the active `ColorScheme`, so
+they adapt to light and dark mode and to your custom colors automatically. To
+recolor them, change your theme; there is nothing Updatify-specific to set.
+
+Two colors are intentionally not theme-derived and have their own overrides:
+
+- Post-type **chips** use a fixed palette (blue for update, green for
+  announcement, yellow for bug fix, teal for feature highlight), tinted for light
+  and dark surfaces. Change them with `chipColors` (see Posts below).
+- The trigger's **ping indicator** is red. Recolor it with `pingColor` (a
+  `PingColor` preset or a custom `Color`), or replace the whole control with a
+  `builder` (see Trigger button below).
+
 #### Dialog
 
-`showUpdatifyDialog` exposes the dialog's chrome directly. Common options:
+`UpdatifyTrigger` forwards every dialog option, so you style the dialog right on
+the button:
 
 ```dart
-showUpdatifyDialog(
-  context,
+UpdatifyTrigger(
   projectId: projectId,
-  // Rounded corners - convenience for a RoundedRectangleBorder.
+  // Rounded corners; convenience for a RoundedRectangleBorder.
   borderRadius: BorderRadius.circular(20),
   // Or pass a full ShapeBorder via `shape` (takes precedence over borderRadius).
   width: 480,                       // content width; defaults to as wide as allowed
@@ -107,8 +125,10 @@ showUpdatifyDialog(
   titleStyle: const TextStyle(fontWeight: FontWeight.bold),
   showCloseButton: true,
   barrierDismissible: true,
-);
+)
 ```
+
+The same options work on `showUpdatifyDialog` when you open the dialog yourself.
 
 | Parameter | Effect |
 | --- | --- |
@@ -124,10 +144,10 @@ showUpdatifyDialog(
 #### Posts
 
 Each post's appearance is controlled by `UpdatifyPostDecoration`, passed via
-`itemDecoration` to either `showUpdatifyDialog` or `UpdatifyWidget`:
+`itemDecoration` to `UpdatifyTrigger`, `showUpdatifyDialog`, or `UpdatifyWidget`:
 
 ```dart
-UpdatifyWidget(
+UpdatifyTrigger(
   projectId: projectId,
   itemDecoration: UpdatifyPostDecoration(
     // Title
@@ -178,9 +198,67 @@ UpdatifyWidget(
 | Image | `imagePadding`, `imageLoadingBuilder`, `imageErrorBuilder` |
 | Date | `dateFormatter` |
 
-For full control over a post's layout, supply an `itemBuilder` instead - it
+For full control over a post's layout, pass an `itemBuilder` to the trigger. It
 receives the `BuildContext` and the `UpdatifyPost` and replaces the default
-rendering entirely.
+rendering entirely, so `itemDecoration` no longer applies to that post:
+
+```dart
+UpdatifyTrigger(
+  projectId: projectId,
+  itemBuilder: (context, post) => ListTile(
+    leading: const Icon(Icons.campaign_outlined),
+    title: Text(post.title),
+    subtitle: post.body == null ? null : Text(post.body!),
+  ),
+)
+```
+
+Each `UpdatifyPost` exposes `id`, `type` (a `PostType`), `title`, `createdAt`,
+`author`, `imageUrl`, and `body`, so you can build any layout from its data.
+
+Change the separator drawn between posts with `dividerBuilder`:
+
+```dart
+UpdatifyTrigger(
+  projectId: projectId,
+  dividerBuilder: (context) => const Divider(height: 32, thickness: 0.5),
+)
+```
+
+The list's scrolling also forwards through the trigger via `controller`,
+`physics`, and `reverse`.
+
+#### Trigger button
+
+The button itself, and where its "new updates" indicator sits, is fully yours
+via `builder`. It receives `hasNewUpdates` and an `openUpdates` callback, so you
+can wrap any widget:
+
+```dart
+UpdatifyTrigger(
+  projectId: projectId,
+  builder: (context, hasNewUpdates, openUpdates) => TextButton.icon(
+    onPressed: openUpdates,
+    icon: Badge(
+      isLabelVisible: hasNewUpdates,
+      backgroundColor: Colors.red,
+      child: const Icon(Icons.campaign_outlined),
+    ),
+    label: const Text("What's new"),
+  ),
+)
+```
+
+Omit `builder` to get the default: a bell `IconButton` that shows a pulsing dot
+while there are unseen updates. Recolor that dot with `pingColor`, using a
+`PingColor` preset or any custom `Color`:
+
+```dart
+UpdatifyTrigger(projectId: projectId, pingColor: PingColor.green)
+UpdatifyTrigger(projectId: projectId, pingColor: const Color(0xFF9333EA))
+```
+
+Set `alwaysShowIndicator: true` to force the indicator on while you style it.
 
 ### Opening links
 

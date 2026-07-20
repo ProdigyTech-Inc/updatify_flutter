@@ -2,6 +2,17 @@ import 'package:flutter/material.dart';
 import 'package:updatify_flutter/src/updatify_prefs.dart';
 import 'package:updatify_flutter/src/updatify_widget.dart';
 
+/// Preset colors for the default ping indicator.
+///
+/// Each is a plain [Color], so pass one directly to [UpdatifyTrigger.pingColor]
+/// (e.g. `PingColor.green`) or supply any custom [Color] instead.
+abstract final class PingColor {
+  static const Color red = Color(0xFFEF4444);
+  static const Color yellow = Color(0xFFEAB308);
+  static const Color green = Color(0xFF22C55E);
+  static const Color blue = Color(0xFF3B82F6);
+}
+
 /// Builds the trigger's visible control.
 ///
 /// [hasNewUpdates] is `true` when posts exist that are newer than the last time
@@ -44,6 +55,7 @@ class UpdatifyTrigger extends StatefulWidget {
     required this.projectId,
     this.builder,
     this.alwaysShowIndicator = false,
+    this.pingColor = PingColor.red,
     this.service,
     this.itemDecoration = const UpdatifyPostDecoration(),
     this.itemBuilder,
@@ -86,6 +98,11 @@ class UpdatifyTrigger extends StatefulWidget {
   /// whether newer posts actually exist. Useful for previewing the indicator
   /// during development.
   final bool alwaysShowIndicator;
+
+  /// Color of the default ping indicator. Defaults to [PingColor.red]; pass a
+  /// [PingColor] preset or any custom [Color]. Ignored when a [builder] renders
+  /// a custom control.
+  final Color pingColor;
 
   /// Optional service used to fetch posts and open the dialog.
   ///
@@ -290,10 +307,10 @@ class _UpdatifyTriggerState extends State<UpdatifyTrigger> {
         children: [
           const Icon(Icons.notifications_outlined),
           if (hasNewUpdates)
-            const Positioned(
+            Positioned(
               top: -1,
               right: -1,
-              child: _PingDot(),
+              child: _PingDot(color: widget.pingColor),
             ),
         ],
       ),
@@ -304,7 +321,9 @@ class _UpdatifyTriggerState extends State<UpdatifyTrigger> {
 /// A small solid dot with a repeating expanding/fading ring behind it, used as
 /// the default "new updates" indicator.
 class _PingDot extends StatefulWidget {
-  const _PingDot();
+  const _PingDot({required this.color});
+
+  final Color color;
 
   @override
   State<_PingDot> createState() => _PingDotState();
@@ -318,7 +337,6 @@ class _PingDotState extends State<_PingDot>
   )..repeat();
 
   static const _size = 8.0;
-  static const _color = Color(0xFFEF4444);
 
   @override
   void dispose() {
@@ -328,11 +346,11 @@ class _PingDotState extends State<_PingDot>
 
   @override
   Widget build(BuildContext context) {
-    const dot = SizedBox(
+    final dot = SizedBox(
       width: _size,
       height: _size,
       child: DecoratedBox(
-        decoration: BoxDecoration(color: _color, shape: BoxShape.circle),
+        decoration: BoxDecoration(color: widget.color, shape: BoxShape.circle),
       ),
     );
     return Stack(

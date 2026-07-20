@@ -306,6 +306,18 @@ class _UpdatifyWidgetState extends State<UpdatifyWidget> {
 
   @override
   Widget build(BuildContext context) {
+    final list = _buildList(context);
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        widget.shrinkWrap ? list : Expanded(child: list),
+        const _PoweredByUpdatify(),
+      ],
+    );
+  }
+
+  Widget _buildList(BuildContext context) {
     return FutureBuilder<List<UpdatifyPost>>(
       future: _postsFuture,
       builder: (context, snapshot) {
@@ -545,5 +557,37 @@ class _PostWidget extends StatelessWidget {
   ) {
     debugPrintStack(stackTrace: stackTrace, label: error.toString());
     return const Placeholder();
+  }
+}
+
+class _PoweredByUpdatify extends StatelessWidget {
+  const _PoweredByUpdatify();
+
+  @override
+  Widget build(BuildContext context) {
+    final style = TextStyle(
+      fontSize: 11,
+      color: Theme.of(context).colorScheme.onSurfaceVariant,
+    );
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 4, 16, 4),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.end,
+        crossAxisAlignment: CrossAxisAlignment.center,
+        children: [
+          Text('Powered by ', style: style),
+          GestureDetector(
+            onTap: () => launchUrl(
+              Uri.parse('https://updatify.io'),
+              mode: LaunchMode.externalApplication,
+            ),
+            child: Text(
+              'updatify.io',
+              style: style.copyWith(decoration: TextDecoration.underline),
+            ),
+          ),
+        ],
+      ),
+    );
   }
 }
