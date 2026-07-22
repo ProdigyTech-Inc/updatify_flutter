@@ -56,6 +56,7 @@ class UpdatifyTrigger extends StatefulWidget {
     this.builder,
     this.alwaysShowIndicator = false,
     this.pingColor = PingColor.red,
+    this.popupType = UpdatifyPopupType.modal,
     this.service,
     this.itemDecoration = const UpdatifyPostDecoration(),
     this.itemBuilder,
@@ -103,6 +104,10 @@ class UpdatifyTrigger extends StatefulWidget {
   /// [PingColor] preset or any custom [Color]. Ignored when a [builder] renders
   /// a custom control.
   final Color pingColor;
+
+  /// Whether opening the trigger shows a modal dialog or a bottom sheet.
+  /// Defaults to [UpdatifyPopupType.modal].
+  final UpdatifyPopupType popupType;
 
   /// Optional service used to fetch posts and open the dialog.
   ///
@@ -249,42 +254,70 @@ class _UpdatifyTriggerState extends State<UpdatifyTrigger> {
   }
 
   Future<void> _openUpdates() async {
-    await showUpdatifyDialog(
-      context,
-      projectId: widget.projectId,
-      // Reuse this widget's service so the dialog shares one HTTP client;
-      // passing it means the dialog treats it as caller-owned and won't dispose
-      // it out from under us.
-      service: _service,
-      itemDecoration: widget.itemDecoration,
-      itemBuilder: widget.itemBuilder,
-      dividerBuilder: widget.dividerBuilder,
-      controller: widget.controller,
-      reverse: widget.reverse,
-      physics: widget.physics,
-      backgroundColor: widget.backgroundColor,
-      elevation: widget.elevation,
-      shape: widget.shape,
-      borderRadius: widget.borderRadius,
-      insetPadding: widget.insetPadding,
-      semanticLabel: widget.semanticLabel,
-      barrierDismissible: widget.barrierDismissible,
-      barrierColor: widget.barrierColor,
-      barrierLabel: widget.barrierLabel,
-      title: widget.title,
-      titleStyle: widget.titleStyle,
-      titlePadding: widget.titlePadding,
-      titleDecoration: widget.titleDecoration,
-      showCloseButton: widget.showCloseButton,
-      closeButtonColor: widget.closeButtonColor,
-      closeButtonStyle: widget.closeButtonStyle,
-      contentPadding: widget.contentPadding,
-      contentMargin: widget.contentMargin,
-      width: widget.width,
-      enablePostViewTracking: widget.enablePostViewTracking,
-    );
-    // The dialog stamps a fresh last-opened time as it opens; re-check so the
-    // "new updates" indicator clears once it has been seen.
+    // Reuse this widget's service so the popup shares one HTTP client; passing
+    // it means the popup treats it as caller-owned and won't dispose it out
+    // from under us.
+    switch (widget.popupType) {
+      case UpdatifyPopupType.bottomSheet:
+        await showUpdatifyBottomSheet(
+          context,
+          projectId: widget.projectId,
+          service: _service,
+          itemDecoration: widget.itemDecoration,
+          itemBuilder: widget.itemBuilder,
+          dividerBuilder: widget.dividerBuilder,
+          controller: widget.controller,
+          reverse: widget.reverse,
+          physics: widget.physics,
+          backgroundColor: widget.backgroundColor,
+          elevation: widget.elevation,
+          barrierColor: widget.barrierColor,
+          borderRadius: widget.borderRadius,
+          title: widget.title,
+          titleStyle: widget.titleStyle,
+          titlePadding: widget.titlePadding,
+          titleDecoration: widget.titleDecoration,
+          showCloseButton: widget.showCloseButton,
+          closeButtonColor: widget.closeButtonColor,
+          closeButtonStyle: widget.closeButtonStyle,
+          contentPadding: widget.contentPadding,
+          enablePostViewTracking: widget.enablePostViewTracking,
+        );
+      case UpdatifyPopupType.modal:
+        await showUpdatifyDialog(
+          context,
+          projectId: widget.projectId,
+          service: _service,
+          itemDecoration: widget.itemDecoration,
+          itemBuilder: widget.itemBuilder,
+          dividerBuilder: widget.dividerBuilder,
+          controller: widget.controller,
+          reverse: widget.reverse,
+          physics: widget.physics,
+          backgroundColor: widget.backgroundColor,
+          elevation: widget.elevation,
+          shape: widget.shape,
+          borderRadius: widget.borderRadius,
+          insetPadding: widget.insetPadding,
+          semanticLabel: widget.semanticLabel,
+          barrierDismissible: widget.barrierDismissible,
+          barrierColor: widget.barrierColor,
+          barrierLabel: widget.barrierLabel,
+          title: widget.title,
+          titleStyle: widget.titleStyle,
+          titlePadding: widget.titlePadding,
+          titleDecoration: widget.titleDecoration,
+          showCloseButton: widget.showCloseButton,
+          closeButtonColor: widget.closeButtonColor,
+          closeButtonStyle: widget.closeButtonStyle,
+          contentPadding: widget.contentPadding,
+          contentMargin: widget.contentMargin,
+          width: widget.width,
+          enablePostViewTracking: widget.enablePostViewTracking,
+        );
+    }
+    // Opening stamps a fresh last-opened time; re-check so the "new updates"
+    // indicator clears once it has been seen.
     await _check();
   }
 

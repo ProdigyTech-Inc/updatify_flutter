@@ -190,6 +190,31 @@ void main() {
     expect(states.last, isFalse, reason: 'signal clears after viewing');
   });
 
+  testWidgets('opens a bottom sheet when popupType is bottomSheet',
+      (tester) async {
+    await tester.pumpWidget(
+      _app(
+        UpdatifyTrigger(
+          projectId: 'p1',
+          popupType: UpdatifyPopupType.bottomSheet,
+          service: _serviceReportingCount(1),
+          builder: (context, hasNew, open) => IconButton(
+            onPressed: open,
+            icon: const Icon(Icons.notifications),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byType(IconButton));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(BottomSheet), findsOneWidget);
+    expect(find.byType(AlertDialog), findsNothing);
+    expect(find.textContaining('v1.9.0'), findsOneWidget);
+  });
+
   testWidgets('resetLastViewed marks updates unseen again', (tester) async {
     late bool hasNewUpdates;
     Widget build(Key key) => _app(

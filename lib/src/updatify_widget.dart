@@ -150,6 +150,130 @@ Future<void> showUpdatifyDialog(
   );
 }
 
+/// How [UpdatifyTrigger] presents the updates: as a centered modal dialog
+/// ([showUpdatifyDialog]) or a bottom sheet ([showUpdatifyBottomSheet]).
+enum UpdatifyPopupType {
+  /// A centered [AlertDialog]. The default; suits wide/desktop layouts.
+  modal,
+
+  /// A modal bottom sheet that rises from the bottom edge; suits mobile.
+  bottomSheet,
+}
+
+/// Presents a list of Updatify posts in a modal bottom sheet.
+///
+/// A mobile-friendly alternative to [showUpdatifyDialog] that shares the same
+/// post rendering and customization. Parameters mirror [showUpdatifyDialog]
+/// where they apply, plus bottom-sheet specifics:
+///   - [heightFactor]: The sheet's maximum height as a fraction of the screen;
+///     it shrinks to fit shorter content. Defaults to `0.85`.
+///   - [showDragHandle]: Whether to show the drag handle. Defaults to `false`.
+///   - [isScrollControlled], [useSafeArea], [isDismissible], [enableDrag]: See
+///     [showModalBottomSheet].
+///   - [borderRadius]: Rounds the sheet's top corners. Defaults to a 16px
+///     top radius.
+Future<void> showUpdatifyBottomSheet(
+  BuildContext context, {
+  required String projectId,
+  UpdatifyPostDecoration itemDecoration = const UpdatifyPostDecoration(),
+  Widget Function(BuildContext, UpdatifyPost)? itemBuilder,
+  WidgetBuilder? dividerBuilder,
+  ScrollController? controller,
+  bool reverse = false,
+  ScrollPhysics? physics,
+  Color? backgroundColor,
+  double? elevation,
+  Color? barrierColor,
+  BorderRadiusGeometry? borderRadius,
+  double heightFactor = 0.85,
+  bool isScrollControlled = true,
+  bool showDragHandle = false,
+  bool useSafeArea = true,
+  bool isDismissible = true,
+  bool enableDrag = true,
+  String? title,
+  TextStyle? titleStyle,
+  EdgeInsetsGeometry? titlePadding,
+  Decoration? titleDecoration,
+  bool showCloseButton = true,
+  Color? closeButtonColor,
+  ButtonStyle? closeButtonStyle,
+  EdgeInsetsGeometry? contentPadding,
+  UpdatifyService? service,
+  bool enablePostViewTracking = true,
+}) {
+  return showModalBottomSheet<void>(
+    context: context,
+    isScrollControlled: isScrollControlled,
+    showDragHandle: showDragHandle,
+    useSafeArea: useSafeArea,
+    isDismissible: isDismissible,
+    enableDrag: enableDrag,
+    backgroundColor: backgroundColor,
+    elevation: elevation,
+    barrierColor: barrierColor,
+    shape: RoundedRectangleBorder(
+      borderRadius:
+          borderRadius ?? const BorderRadius.vertical(top: Radius.circular(16)),
+    ),
+    builder: (context) => ConstrainedBox(
+      constraints: BoxConstraints(
+        maxHeight: MediaQuery.sizeOf(context).height * heightFactor,
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Container(
+            padding: titlePadding ??
+                EdgeInsets.fromLTRB(16, 8, showCloseButton ? 8 : 16, 0),
+            decoration: titleDecoration ??
+                BoxDecoration(
+                  border: Border(
+                    bottom: BorderSide(
+                      color: Theme.of(context).colorScheme.outlineVariant,
+                    ),
+                  ),
+                ),
+            child: Row(
+              spacing: 4,
+              children: [
+                Expanded(
+                  child: Text(
+                    title ?? 'Your recent updates',
+                    style: Theme.of(context).textTheme.titleLarge?.merge(
+                          titleStyle,
+                        ),
+                  ),
+                ),
+                if (showCloseButton)
+                  CloseButton(
+                    color: closeButtonColor,
+                    style: closeButtonStyle,
+                  ),
+              ],
+            ),
+          ),
+          Flexible(
+            child: UpdatifyWidget(
+              projectId: projectId,
+              service: service,
+              enablePostViewTracking: enablePostViewTracking,
+              itemDecoration: itemDecoration,
+              itemBuilder: itemBuilder,
+              dividerBuilder: dividerBuilder,
+              controller: controller,
+              reverse: reverse,
+              physics: physics,
+              padding: contentPadding ?? const EdgeInsets.only(bottom: 16),
+              poweredByAlignment: MainAxisAlignment.center,
+            ),
+          ),
+        ],
+      ),
+    ),
+  );
+}
+
 /// A widget that fetches and displays a list of Updatify posts from the remote API.
 ///
 /// This widget builds a list view of posts and supports custom decoration,
@@ -170,6 +294,7 @@ class UpdatifyWidget extends StatefulWidget {
     this.padding,
     this.service,
     this.enablePostViewTracking = true,
+    this.poweredByAlignment = MainAxisAlignment.end,
     super.key,
   });
 
@@ -211,6 +336,12 @@ class UpdatifyWidget extends StatefulWidget {
   ///
   /// Defaults to `true`. Set to `false` to disable view tracking entirely.
   final bool enablePostViewTracking;
+
+  /// Horizontal alignment of the "Powered by updatify.io" footer.
+  ///
+  /// Defaults to [MainAxisAlignment.end]. The bottom sheet centers it so the
+  /// link is not clipped by rounded device corners.
+  final MainAxisAlignment poweredByAlignment;
 
   @override
   State<UpdatifyWidget> createState() => _UpdatifyWidgetState();
@@ -312,7 +443,7 @@ class _UpdatifyWidgetState extends State<UpdatifyWidget> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         widget.shrinkWrap ? list : Expanded(child: list),
-        const _PoweredByUpdatify(),
+        _PoweredByUpdatify(alignment: widget.poweredByAlignment),
       ],
     );
   }
@@ -561,7 +692,9 @@ class _PostWidget extends StatelessWidget {
 }
 
 class _PoweredByUpdatify extends StatelessWidget {
-  const _PoweredByUpdatify();
+  const _PoweredByUpdatify({this.alignment = MainAxisAlignment.end});
+
+  final MainAxisAlignment alignment;
 
   @override
   Widget build(BuildContext context) {
@@ -572,7 +705,7 @@ class _PoweredByUpdatify extends StatelessWidget {
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 4, 16, 4),
       child: Row(
-        mainAxisAlignment: MainAxisAlignment.end,
+        mainAxisAlignment: alignment,
         crossAxisAlignment: CrossAxisAlignment.center,
         children: [
           Text('Powered by ', style: style),

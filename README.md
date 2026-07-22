@@ -7,9 +7,9 @@ For more info visit the Updatify [website](https://updatify.io).
 
 ### Screenshots(default styles)
 
-| Desktop | Mobile |
-| --- | --- |
-| ![Updatify on desktop](https://raw.githubusercontent.com/ProdigyTech-Inc/updatify_flutter/main/screenshots/desktop.png) | ![Updatify on mobile](https://raw.githubusercontent.com/ProdigyTech-Inc/updatify_flutter/main/screenshots/mobile.png) |
+| Desktop | Mobile | Bottom sheet |
+| --- | --- | --- |
+| ![Updatify on desktop](https://raw.githubusercontent.com/ProdigyTech-Inc/updatify_flutter/main/screenshots/desktop.png) | ![Updatify on mobile](https://raw.githubusercontent.com/ProdigyTech-Inc/updatify_flutter/main/screenshots/mobile.png) | ![Updatify bottom sheet on mobile](https://raw.githubusercontent.com/ProdigyTech-Inc/updatify_flutter/main/screenshots/mobile2.png) |
 
 ### Trigger button (recommended)
 
@@ -33,6 +33,16 @@ time, so the indicator clears once the updates have been seen. It accepts every
 `showUpdatifyDialog` customization (`borderRadius`, `width`, `title`,
 `itemDecoration`, …) and forwards them to the dialog it opens.
 
+On mobile a bottom sheet often feels more natural than a centered dialog. Set
+`popupType` to switch:
+
+```dart
+UpdatifyTrigger(
+  projectId: 'your_project_id',
+  popupType: UpdatifyPopupType.bottomSheet,
+)
+```
+
 By default it renders a bell `IconButton` with a red ping. Supply a `builder` to
 render your own control and place the indicator however you like:
 
@@ -54,6 +64,7 @@ UpdatifyTrigger(
 | --- | --- |
 | `builder` | Renders the control from `(context, hasNewUpdates, openUpdates)`. Defaults to a bell icon with a ping. |
 | `pingColor` | Color of the default ping. A `PingColor` preset (`red`, `yellow`, `green`, `blue`) or any custom `Color`. Defaults to `PingColor.red`. |
+| `popupType` | Whether tapping opens a modal dialog (`UpdatifyPopupType.modal`, the default) or a bottom sheet (`UpdatifyPopupType.bottomSheet`, better on mobile). |
 | `alwaysShowIndicator` | Forces the indicator on regardless of unseen updates. Useful for previewing. |
 | *(dialog options)* | All `showUpdatifyDialog` parameters below are accepted and forwarded. |
 
@@ -85,6 +96,14 @@ void main() {
     ),
   );
 }
+```
+
+For a bottom sheet instead, call `showUpdatifyBottomSheet` with the same
+`projectId` (it adds bottom-sheet options like `heightFactor`, `showDragHandle`,
+and `isScrollControlled`):
+
+```dart
+showUpdatifyBottomSheet(context, projectId: projectId);
 ```
 
 ### Styling

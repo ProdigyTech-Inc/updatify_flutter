@@ -49,6 +49,11 @@ class _AppState extends State<App> {
         width: _dialogWidth(context),
       );
 
+  Future<void> _onShowSheet(BuildContext context) => showUpdatifyBottomSheet(
+        context,
+        projectId: _projectId,
+      );
+
   // Half the screen on wide/desktop layouts; null keeps the default full-width
   // dialog on narrow/mobile layouts.
   double? _dialogWidth(BuildContext context) {
@@ -117,7 +122,13 @@ class _AppState extends State<App> {
               Builder(
                 builder: (context) => ElevatedButton(
                   onPressed: () => _onShowDialog(context),
-                  child: const Text('Show release notes'),
+                  child: const Text('Show release notes(modal)'),
+                ),
+              ),
+              Builder(
+                builder: (context) => ElevatedButton(
+                  onPressed: () => _onShowSheet(context),
+                  child: const Text('Show release notes(sheet)'),
                 ),
               ),
             ],

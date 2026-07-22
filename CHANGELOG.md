@@ -1,3 +1,10 @@
+## 1.3.0
+
+* Added `showUpdatifyBottomSheet`, a mobile-friendly bottom sheet alternative to
+  `showUpdatifyDialog` with the same post rendering and customization.
+* `UpdatifyTrigger` gained a `popupType` option (`UpdatifyPopupType.modal` or
+  `UpdatifyPopupType.bottomSheet`) to choose how it presents the updates.
+
 ## 1.2.0
 
 * Added `PingColor property` which allows to override default red ping color. Also provided a list of predefined ones - `PingColor.red`, `PingColor.yellow`, `PingColor.green`, `PingColor.blue`.
