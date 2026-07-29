@@ -3,35 +3,30 @@ allows to display recent updates, announcements, or notifications from projects 
 applications. By leveraging the Updatify API, the widget provides a user-friendly interface for
 showcasing project updates, enhancing user engagement and communication.
 
-For more info visit the Updatify [website](https://updatify.io).
+## Get started
 
-### Screenshots(default styles)
+To start, sign in on [updatify.io](https://updatify.io), create your project, and
+copy its `project_id` from the project settings.
 
-| Desktop | Mobile | Bottom sheet |
-| --- | --- | --- |
-| ![Updatify on desktop](https://raw.githubusercontent.com/ProdigyTech-Inc/updatify_flutter/main/screenshots/desktop.png) | ![Updatify on mobile](https://raw.githubusercontent.com/ProdigyTech-Inc/updatify_flutter/main/screenshots/mobile.png) | ![Updatify bottom sheet on mobile](https://raw.githubusercontent.com/ProdigyTech-Inc/updatify_flutter/main/screenshots/mobile2.png) |
-
-### Trigger button (recommended)
-
-`UpdatifyTrigger` is a drop-in button that opens the updates dialog and shows a
-"new updates" indicator when there are posts the user hasn't seen yet. It's the
-most idiomatic way to surface Updatify in an app bar or toolbar:
+Then add an `UpdatifyTrigger`, passing the `project_id` you just copied. It's a
+drop-in button that opens the updates popup and shows a "new updates" indicator
+when there are posts the user hasn't seen yet, so it slots naturally into an app
+bar or toolbar:
 
 ```dart
 import 'package:updatify_flutter/updatify_flutter.dart';
 
 AppBar(
   actions: [
-    UpdatifyTrigger(projectId: 'your_project_id'),
+    UpdatifyTrigger(projectId: 'your_project_id'), // the id you copied
   ],
 )
 ```
 
-On build it asks the API how many updates exist since the dialog was last opened
-and, if any, shows a pulsing indicator. Opening the dialog records the current
-time, so the indicator clears once the updates have been seen. It accepts every
-`showUpdatifyDialog` customization (`borderRadius`, `width`, `title`,
-`itemDecoration`, …) and forwards them to the dialog it opens.
+That's all you need to ship it. On build it asks the API how many updates exist
+since the popup was last opened and, if any, shows a pulsing indicator; opening
+the popup records the time, so the indicator clears once the updates have been
+seen.
 
 On mobile a bottom sheet often feels more natural than a centered dialog. Set
 `popupType` to switch:
@@ -42,6 +37,24 @@ UpdatifyTrigger(
   popupType: UpdatifyPopupType.bottomSheet,
 )
 ```
+
+## Screenshots
+
+| Desktop | Mobile | Bottom sheet |
+| --- | --- | --- |
+| ![Updatify on desktop](https://raw.githubusercontent.com/ProdigyTech-Inc/updatify_flutter/main/screenshots/desktop.png) | ![Updatify on mobile](https://raw.githubusercontent.com/ProdigyTech-Inc/updatify_flutter/main/screenshots/mobile.png) | ![Updatify bottom sheet on mobile](https://raw.githubusercontent.com/ProdigyTech-Inc/updatify_flutter/main/screenshots/mobile2.png) |
+
+The example app, showing a trigger button wired up in an app bar:
+
+![Updatify Flutter example app](https://raw.githubusercontent.com/ProdigyTech-Inc/updatify_flutter/main/screenshots/example.png)
+
+## Customization
+
+### Trigger button
+
+`UpdatifyTrigger` accepts every `showUpdatifyDialog` customization
+(`borderRadius`, `width`, `title`, `itemDecoration`, …) and forwards them to the
+popup it opens.
 
 By default it renders a bell `IconButton` with a red ping. Supply a `builder` to
 render your own control and place the indicator however you like:
@@ -156,7 +169,7 @@ The same options work on `showUpdatifyDialog` when you open the dialog yourself.
 | `width` | Width of the dialog content. |
 | `backgroundColor`, `elevation` | Dialog surface color and shadow. |
 | `insetPadding` | Padding between the dialog and the screen edges. |
-| `title`, `titleStyle`, `titlePadding`, `titleDecoration` | The dialog header. |
+| `title`, `titleStyle`, `titlePadding`, `titleDecoration` | The dialog header. Leave `title` unset to use the project's dashboard title (`widget_title`), falling back to "Your recent updates". |
 | `showCloseButton`, `closeButtonColor`, `closeButtonStyle` | The close button. |
 | `contentPadding`, `contentMargin` | Spacing around the list of posts. |
 
@@ -247,37 +260,72 @@ UpdatifyTrigger(
 The list's scrolling also forwards through the trigger via `controller`,
 `physics`, and `reverse`.
 
-#### Trigger button
+### Voting
 
-The button itself, and where its "new updates" indicator sits, is fully yours
-via `builder`. It receives `hasNewUpdates` and an `openUpdates` callback, so you
-can wrap any widget:
+Each post shows an up/down vote control. A tap records the reaction with the
+Updatify API and mirrors it locally, so when the popup reopens the viewer's
+previous choice is highlighted. Voting toggles: tapping the already-active vote
+clears it, and switching replaces it.
+
+Votes are keyed to the same anonymous, per-install id used for view tracking -
+there's no login. The local mirror is best-effort convenience; the server is
+the source of truth, so reinstalling simply lets the viewer vote again.
+
+Voting is turned on or off from the Updatify dashboard (the project's
+`voting_enabled` setting); when it's off, the controls are hidden. There is no
+client flag - the server owns this.
+
+Replace the default thumbs control with your own via `voteBuilder`. It receives
+the viewer's `currentVote` (a `VoteType?`) and an `onVote` callback - call
+`onVote(VoteType.up)` / `onVote(VoteType.down)` and all the toggle, networking,
+and persistence logic is handled for you:
 
 ```dart
 UpdatifyTrigger(
   projectId: projectId,
-  builder: (context, hasNewUpdates, openUpdates) => TextButton.icon(
-    onPressed: openUpdates,
-    icon: Badge(
-      isLabelVisible: hasNewUpdates,
-      backgroundColor: Colors.red,
-      child: const Icon(Icons.campaign_outlined),
-    ),
-    label: const Text("What's new"),
+  voteBuilder: (context, currentVote, onVote) => Row(
+    mainAxisSize: MainAxisSize.min,
+    children: [
+      IconButton(
+        onPressed: () => onVote(VoteType.up),
+        icon: Icon(
+          currentVote == VoteType.up
+              ? Icons.favorite
+              : Icons.favorite_border,
+        ),
+      ),
+      IconButton(
+        onPressed: () => onVote(VoteType.down),
+        icon: Icon(
+          currentVote == VoteType.down
+              ? Icons.heart_broken
+              : Icons.heart_broken_outlined,
+        ),
+      ),
+    ],
   ),
 )
 ```
 
-Omit `builder` to get the default: a bell `IconButton` that shows a pulsing dot
-while there are unseen updates. Recolor that dot with `pingColor`, using a
-`PingColor` preset or any custom `Color`:
+`voteBuilder` is available on `UpdatifyTrigger`, `showUpdatifyDialog`,
+`showUpdatifyBottomSheet`, and `UpdatifyWidget`. Voting is part of the default
+post rendering, so a custom `itemBuilder` (which replaces that rendering) does
+not show it.
+
+### Server-driven settings
+
+The updates response carries a small project config (voting toggle and widget
+title) that the widget applies automatically - no extra call. If you embed
+`UpdatifyWidget` directly and want to read those settings yourself, pass
+`onConfig`; it fires once the posts load with an `UpdatifyConfig`
+(`votingEnabled`, `widgetTitle`):
 
 ```dart
-UpdatifyTrigger(projectId: projectId, pingColor: PingColor.green)
-UpdatifyTrigger(projectId: projectId, pingColor: const Color(0xFF9333EA))
+UpdatifyWidget(
+  projectId: projectId,
+  onConfig: (config) => debugPrint('title: ${config.widgetTitle}'),
+)
 ```
-
-Set `alwaysShowIndicator: true` to force the indicator on while you style it.
 
 ### Opening links
 

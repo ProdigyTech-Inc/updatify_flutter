@@ -298,6 +298,320 @@ void main() {
     expect(find.text('Update'), findsNothing);
   });
 
+  group('voting', () {
+    const updateId = '25af8aa0-7070-4c89-8db3-323c74fa75cf';
+
+    /// A mock client that serves the fixture updates on GET and echoes the
+    /// posted reaction on a `/vote` POST (or `null` when [voteReplies] maps a
+    /// reaction to a toggle-off). Captured requests are appended to [requests].
+    MockClient voteClient(List<http.Request> requests) {
+      return MockClient((request) async {
+        requests.add(request);
+        if (request.method == 'GET') return http.Response(_updatesJson, 200);
+        if (request.url.path.endsWith('/vote')) {
+          final body = jsonDecode(request.body) as Map<String, dynamic>;
+          // Echo the sent reaction back as the recorded one (a fresh vote).
+          return http.Response(
+            jsonEncode({
+              'success': true,
+              'update_id': updateId,
+              'reaction': body['reaction'],
+            }),
+            200,
+          );
+        }
+        return http.Response('', 200);
+      });
+    }
+
+    testWidgets('shows thumbs up/down controls by default', (tester) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: UpdatifyWidget(
+              projectId: 'p1',
+              service: _serviceReturning(_updatesJson),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.byIcon(Icons.thumb_up_outlined), findsOneWidget);
+      expect(find.byIcon(Icons.thumb_down_outlined), findsOneWidget);
+    });
+
+    testWidgets('tapping upvote posts the reaction and persists it',
+        (tester) async {
+      final requests = <http.Request>[];
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: UpdatifyWidget(
+              projectId: 'proj-1',
+              service: UpdatifyService(client: voteClient(requests)),
+              enablePostViewTracking: false,
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byIcon(Icons.thumb_up_outlined));
+      await tester.pumpAndSettle();
+
+      final voteRequests =
+          requests.where((r) => r.url.path.endsWith('/vote')).toList();
+      expect(voteRequests, hasLength(1));
+      final request = voteRequests.single;
+      expect(
+        request.url.path,
+        '/api/projects/proj-1/updates/$updateId/vote',
+      );
+      final body = jsonDecode(request.body) as Map<String, dynamic>;
+      expect(body['reaction'], 'upvote');
+      expect((body['tracking_target_id'] as String), isNotEmpty);
+
+      // The tapped control now shows its filled/active icon.
+      expect(find.byIcon(Icons.thumb_up), findsOneWidget);
+
+      // And the vote is mirrored to local storage.
+      final prefs = await SharedPreferences.getInstance();
+      final stored = prefs.getString('updatify.votes.proj-1');
+      expect(stored, contains('upvote'));
+      expect(stored, contains(updateId));
+    });
+
+    testWidgets('reflects a previously stored vote on open', (tester) async {
+      SharedPreferences.setMockInitialValues({
+        'updatify.votes.proj-1': jsonEncode({updateId: 'downvote'}),
+      });
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: UpdatifyWidget(
+              projectId: 'proj-1',
+              service: _serviceReturning(_updatesJson),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.byIcon(Icons.thumb_down), findsOneWidget);
+      expect(find.byIcon(Icons.thumb_up_outlined), findsOneWidget);
+    });
+
+    testWidgets('tapping the active vote toggles it off', (tester) async {
+      final requests = <http.Request>[];
+      final client = MockClient((request) async {
+        requests.add(request);
+        if (request.method == 'GET') return http.Response(_updatesJson, 200);
+        if (request.url.path.endsWith('/vote')) {
+          // Server toggles the already-active vote off.
+          return http.Response(
+            jsonEncode({
+              'success': true,
+              'update_id': updateId,
+              'reaction': null,
+            }),
+            200,
+          );
+        }
+        return http.Response('', 200);
+      });
+
+      SharedPreferences.setMockInitialValues({
+        'updatify.votes.proj-1': jsonEncode({updateId: 'upvote'}),
+      });
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: UpdatifyWidget(
+              projectId: 'proj-1',
+              service: UpdatifyService(client: client),
+              enablePostViewTracking: false,
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.byIcon(Icons.thumb_up), findsOneWidget);
+
+      await tester.tap(find.byIcon(Icons.thumb_up));
+      await tester.pumpAndSettle();
+
+      // Cleared: back to the outlined icons.
+      expect(find.byIcon(Icons.thumb_up_outlined), findsOneWidget);
+      expect(find.byIcon(Icons.thumb_up), findsNothing);
+
+      final prefs = await SharedPreferences.getInstance();
+      final stored = prefs.getString('updatify.votes.proj-1');
+      expect(stored, isNot(contains(updateId)));
+    });
+
+    testWidgets('hides vote controls when the server disables voting',
+        (tester) async {
+      const json = '''
+{
+  "data": [
+    {"id":"1","post_type":"update","created_at":"2026-01-01T00:00:00Z","title":"A"}
+  ],
+  "config": {"voting_enabled": false, "widget_title": null}
+}
+''';
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: UpdatifyWidget(
+              projectId: 'p1',
+              service: _serviceReturning(json),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.byIcon(Icons.thumb_up_outlined), findsNothing);
+      expect(find.byIcon(Icons.thumb_down_outlined), findsNothing);
+    });
+
+    testWidgets('voteBuilder overrides the default control', (tester) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: UpdatifyWidget(
+              projectId: 'p1',
+              service: _serviceReturning(_updatesJson),
+              voteBuilder: (context, currentVote, onVote) =>
+                  TextButton(
+                onPressed: () => onVote(VoteType.up),
+                child: const Text('custom vote'),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('custom vote'), findsOneWidget);
+      expect(find.byIcon(Icons.thumb_up_outlined), findsNothing);
+    });
+  });
+
+  group('config-driven title', () {
+    const jsonWithTitle = '''
+{
+  "data": [
+    {"id":"1","post_type":"update","created_at":"2026-01-01T00:00:00Z","title":"A"}
+  ],
+  "config": {"voting_enabled": true, "widget_title": "What's brewing"}
+}
+''';
+
+    testWidgets('showUpdatifyDialog uses the server widget_title',
+        (tester) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: Builder(
+              builder: (context) => ElevatedButton(
+                onPressed: () => showUpdatifyDialog(
+                  context,
+                  projectId: 'p1',
+                  service: _serviceReturning(jsonWithTitle),
+                ),
+                child: const Text('open'),
+              ),
+            ),
+          ),
+        ),
+      );
+
+      await tester.tap(find.text('open'));
+      await tester.pumpAndSettle();
+
+      expect(find.text("What's brewing"), findsOneWidget);
+      expect(find.text('Your recent updates'), findsNothing);
+    });
+
+    testWidgets('an explicit title wins over the server widget_title',
+        (tester) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: Builder(
+              builder: (context) => ElevatedButton(
+                onPressed: () => showUpdatifyDialog(
+                  context,
+                  projectId: 'p1',
+                  title: 'My updates',
+                  service: _serviceReturning(jsonWithTitle),
+                ),
+                child: const Text('open'),
+              ),
+            ),
+          ),
+        ),
+      );
+
+      await tester.tap(find.text('open'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('My updates'), findsOneWidget);
+      expect(find.text("What's brewing"), findsNothing);
+    });
+
+    testWidgets('falls back to the default title when unset', (tester) async {
+      // The fixture has no config block, so widget_title is absent.
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: Builder(
+              builder: (context) => ElevatedButton(
+                onPressed: () => showUpdatifyDialog(
+                  context,
+                  projectId: 'p1',
+                  service: _serviceReturning(_updatesJson),
+                ),
+                child: const Text('open'),
+              ),
+            ),
+          ),
+        ),
+      );
+
+      await tester.tap(find.text('open'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Your recent updates'), findsOneWidget);
+    });
+
+    testWidgets('onConfig surfaces the parsed config', (tester) async {
+      UpdatifyConfig? received;
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: UpdatifyWidget(
+              projectId: 'p1',
+              service: _serviceReturning(jsonWithTitle),
+              onConfig: (config) => received = config,
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(received, isNotNull);
+      expect(received!.votingEnabled, isTrue);
+      expect(received!.widgetTitle, "What's brewing");
+    });
+  });
+
   testWidgets('showUpdatifyDialog applies borderRadius to the dialog',
       (tester) async {
     final borderRadius = BorderRadius.circular(24);

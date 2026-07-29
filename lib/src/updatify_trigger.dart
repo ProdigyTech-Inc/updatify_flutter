@@ -84,6 +84,7 @@ class UpdatifyTrigger extends StatefulWidget {
     this.contentMargin,
     this.width,
     this.enablePostViewTracking = true,
+    this.voteBuilder,
     super.key,
   });
 
@@ -193,6 +194,10 @@ class UpdatifyTrigger extends StatefulWidget {
   /// Whether to report a view for each post the first time it appears.
   final bool enablePostViewTracking;
 
+  /// Optional custom builder for a post's vote control. See
+  /// [UpdatifyWidget.voteBuilder].
+  final UpdatifyVoteBuilder? voteBuilder;
+
   /// Clears the stored last-opened time for [projectId] so a freshly built
   /// [UpdatifyTrigger] treats all current updates as unseen and shows the
   /// indicator again. Handy for demos and tests.
@@ -282,6 +287,7 @@ class _UpdatifyTriggerState extends State<UpdatifyTrigger> {
           closeButtonStyle: widget.closeButtonStyle,
           contentPadding: widget.contentPadding,
           enablePostViewTracking: widget.enablePostViewTracking,
+          voteBuilder: widget.voteBuilder,
         );
       case UpdatifyPopupType.modal:
         await showUpdatifyDialog(
@@ -314,6 +320,7 @@ class _UpdatifyTriggerState extends State<UpdatifyTrigger> {
           contentMargin: widget.contentMargin,
           width: widget.width,
           enablePostViewTracking: widget.enablePostViewTracking,
+          voteBuilder: widget.voteBuilder,
         );
     }
     // Opening stamps a fresh last-opened time; re-check so the "new updates"

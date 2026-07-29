@@ -2,7 +2,9 @@ import 'dart:convert';
 
 import 'package:http/http.dart' as http;
 
+import 'models/updatify_config.dart';
 import 'models/updatify_post.dart';
+import 'models/vote_type.dart';
 
 /// Client for the Updatify API.
 ///
@@ -30,8 +32,9 @@ class UpdatifyService {
   final http.Client _client;
   final bool _ownsClient;
 
-  /// Fetches the list of updates for [projectId].
-  Future<List<UpdatifyPost>> fetchPosts(String projectId) async {
+  /// Fetches the updates for [projectId] together with the project [config]
+  /// (voting toggle, widget title).
+  Future<UpdatifyUpdates> fetchUpdates(String projectId) async {
     final uri = Uri.parse('$_baseUrl/projects/$projectId/updates');
     final response = await _client.get(uri);
 
@@ -41,9 +44,21 @@ class UpdatifyService {
 
     final Map<String, dynamic> json = jsonDecode(response.body);
     final List<dynamic> data = json['data'];
-    return data
+    final posts = data
         .map((e) => UpdatifyPost.fromJson(e as Map<String, dynamic>))
         .toList();
+    final config = json['config'] is Map<String, dynamic>
+        ? UpdatifyConfig.fromJson(json['config'] as Map<String, dynamic>)
+        : const UpdatifyConfig();
+    return UpdatifyUpdates(posts: posts, config: config);
+  }
+
+  /// Fetches just the list of updates for [projectId].
+  ///
+  /// A thin wrapper over [fetchUpdates] for callers that don't need the
+  /// project config.
+  Future<List<UpdatifyPost>> fetchPosts(String projectId) async {
+    return (await fetchUpdates(projectId)).posts;
   }
 
   /// Returns the number of published updates for [projectId] created after
@@ -80,6 +95,35 @@ class UpdatifyService {
       headers: {'Content-Type': 'application/json'},
       body: jsonEncode({'tracking_target_id': trackingTargetId}),
     );
+  }
+
+  /// Casts [reaction] on the update [updateId] on behalf of [trackingTargetId].
+  ///
+  /// The endpoint toggles: sending the same reaction that is already active
+  /// clears it, switching sends the new one. Returns the reaction now recorded,
+  /// or `null` when the vote was toggled off.
+  Future<VoteType?> vote({
+    required String projectId,
+    required String updateId,
+    required String trackingTargetId,
+    required VoteType reaction,
+  }) async {
+    final uri = Uri.parse('$_host/api/projects/$projectId/updates/$updateId/vote');
+    final response = await _client.post(
+      uri,
+      headers: {'Content-Type': 'application/json'},
+      body: jsonEncode({
+        'tracking_target_id': trackingTargetId,
+        'reaction': reaction.apiValue,
+      }),
+    );
+
+    if (response.statusCode != 200) {
+      throw Exception('Failed to vote: ${response.statusCode}');
+    }
+
+    final Map<String, dynamic> json = jsonDecode(response.body);
+    return VoteType.fromApiValue(json['reaction'] as String?);
   }
 
   /// Releases the underlying [http.Client] if it was created by this instance.

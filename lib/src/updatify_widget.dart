@@ -5,17 +5,37 @@ import 'package:intl/intl.dart' show DateFormat;
 import 'package:markdown_rich_text/markdown_rich_text.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:url_launcher/url_launcher.dart';
+import 'package:updatify_flutter/src/models/updatify_config.dart';
 import 'package:updatify_flutter/src/models/updatify_post.dart';
+import 'package:updatify_flutter/src/models/vote_type.dart';
 import 'package:updatify_flutter/src/styles/updatify_post_decoration.dart';
 import 'package:updatify_flutter/src/updatify_prefs.dart';
 import 'package:updatify_flutter/src/updatify_service.dart';
 import 'package:uuid/uuid.dart';
 import 'package:visibility_detector/visibility_detector.dart';
 
+export 'package:updatify_flutter/src/models/updatify_config.dart';
 export 'package:updatify_flutter/src/models/updatify_post.dart';
+export 'package:updatify_flutter/src/models/vote_type.dart';
 export 'package:updatify_flutter/src/styles/updatify_post_decoration.dart';
 export 'package:updatify_flutter/src/updatify_service.dart';
 export 'package:updatify_flutter/src/updatify_trigger.dart';
+
+/// The title shown when neither a caller-supplied title nor a server-provided
+/// [UpdatifyConfig.widgetTitle] is available.
+const String kDefaultUpdatifyTitle = 'Your recent updates';
+
+/// Builds the vote control shown on each post.
+///
+/// [currentVote] is the viewer's active vote for the post, or `null` if they
+/// have not voted. [onVote] casts a vote; calling it with the already-active
+/// [VoteType] clears it. All networking and local persistence live behind
+/// [onVote], so the builder only renders the control and forwards taps.
+typedef UpdatifyVoteBuilder = Widget Function(
+  BuildContext context,
+  VoteType? currentVote,
+  void Function(VoteType vote) onVote,
+);
 
 /// Displays a dialog containing a list of Updatify posts fetched from the API.
 ///
@@ -55,6 +75,9 @@ export 'package:updatify_flutter/src/updatify_trigger.dart';
 ///     widget creates and owns its own [UpdatifyService].
 ///   - [enablePostViewTracking]: Whether to report a view for each post the
 ///     first time it appears; defaults to `true`.
+///   - [voteBuilder]: Optional custom builder for the vote control. When
+///     omitted, a default thumbs up/down control is shown. Voting itself is
+///     controlled by the project's dashboard setting.
 Future<void> showUpdatifyDialog(
   BuildContext context, {
   required String projectId,
@@ -85,68 +108,83 @@ Future<void> showUpdatifyDialog(
   double? width,
   UpdatifyService? service,
   bool enablePostViewTracking = true,
+  UpdatifyVoteBuilder? voteBuilder,
 }) {
   return showDialog(
     context: context,
     barrierDismissible: barrierDismissible,
     barrierColor: barrierColor,
     barrierLabel: barrierLabel,
-    builder: (context) => AlertDialog(
-      backgroundColor: backgroundColor,
-      elevation: elevation,
-      shape: shape ??
-          (borderRadius != null
-              ? RoundedRectangleBorder(borderRadius: borderRadius)
-              : null),
-      clipBehavior: Clip.antiAlias,
-      insetPadding: insetPadding,
-      semanticLabel: semanticLabel,
-      titlePadding: EdgeInsets.zero,
-      title: Container(
-        padding: titlePadding ??
-            EdgeInsets.fromLTRB(16, 8, showCloseButton ? 8 : 16, 0),
-        decoration: titleDecoration ??
-            BoxDecoration(
-              border: Border(
-                bottom: BorderSide(
-                  color: Theme.of(context).colorScheme.outlineVariant,
+    // A local title that the server config can fill in when the caller hasn't
+    // supplied one. Held in the builder scope so it survives StatefulBuilder
+    // rebuilds.
+    builder: (context) {
+      String? serverTitle;
+      return StatefulBuilder(
+        builder: (context, setState) => AlertDialog(
+          backgroundColor: backgroundColor,
+          elevation: elevation,
+          shape: shape ??
+              (borderRadius != null
+                  ? RoundedRectangleBorder(borderRadius: borderRadius)
+                  : null),
+          clipBehavior: Clip.antiAlias,
+          insetPadding: insetPadding,
+          semanticLabel: semanticLabel,
+          titlePadding: EdgeInsets.zero,
+          title: Container(
+            padding: titlePadding ??
+                EdgeInsets.fromLTRB(16, 8, showCloseButton ? 8 : 16, 0),
+            decoration: titleDecoration ??
+                BoxDecoration(
+                  border: Border(
+                    bottom: BorderSide(
+                      color: Theme.of(context).colorScheme.outlineVariant,
+                    ),
+                  ),
                 ),
-              ),
+            child: Row(
+              spacing: 4,
+              children: [
+                Expanded(
+                  child: Text(
+                    title ?? serverTitle ?? kDefaultUpdatifyTitle,
+                    style: titleStyle,
+                  ),
+                ),
+                if (showCloseButton)
+                  CloseButton(
+                    color: closeButtonColor,
+                    style: closeButtonStyle,
+                  ),
+              ],
             ),
-        child: Row(
-          spacing: 4,
-          children: [
-            Expanded(
-              child: Text(
-                title ?? 'Your recent updates',
-                style: titleStyle,
-              ),
+          ),
+          contentPadding: contentMargin ?? EdgeInsets.zero,
+          content: SizedBox(
+            width: width ?? double.maxFinite,
+            child: UpdatifyWidget(
+              projectId: projectId,
+              service: service,
+              enablePostViewTracking: enablePostViewTracking,
+              voteBuilder: voteBuilder,
+              onConfig: (config) {
+                if (title == null && config.widgetTitle != serverTitle) {
+                  setState(() => serverTitle = config.widgetTitle);
+                }
+              },
+              itemDecoration: itemDecoration,
+              itemBuilder: itemBuilder,
+              dividerBuilder: dividerBuilder,
+              controller: controller,
+              reverse: reverse,
+              physics: physics,
+              padding: contentPadding ?? const EdgeInsets.only(bottom: 16),
             ),
-            if (showCloseButton)
-              CloseButton(
-                color: closeButtonColor,
-                style: closeButtonStyle,
-              ),
-          ],
+          ),
         ),
-      ),
-      contentPadding: contentMargin ?? EdgeInsets.zero,
-      content: SizedBox(
-        width: width ?? double.maxFinite,
-        child: UpdatifyWidget(
-          projectId: projectId,
-          service: service,
-          enablePostViewTracking: enablePostViewTracking,
-          itemDecoration: itemDecoration,
-          itemBuilder: itemBuilder,
-          dividerBuilder: dividerBuilder,
-          controller: controller,
-          reverse: reverse,
-          physics: physics,
-          padding: contentPadding ?? const EdgeInsets.only(bottom: 16),
-        ),
-      ),
-    ),
+      );
+    },
   );
 }
 
@@ -201,6 +239,7 @@ Future<void> showUpdatifyBottomSheet(
   EdgeInsetsGeometry? contentPadding,
   UpdatifyService? service,
   bool enablePostViewTracking = true,
+  UpdatifyVoteBuilder? voteBuilder,
 }) {
   return showModalBottomSheet<void>(
     context: context,
@@ -216,61 +255,72 @@ Future<void> showUpdatifyBottomSheet(
       borderRadius:
           borderRadius ?? const BorderRadius.vertical(top: Radius.circular(16)),
     ),
-    builder: (context) => ConstrainedBox(
-      constraints: BoxConstraints(
-        maxHeight: MediaQuery.sizeOf(context).height * heightFactor,
-      ),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Container(
-            padding: titlePadding ??
-                EdgeInsets.fromLTRB(16, 8, showCloseButton ? 8 : 16, 0),
-            decoration: titleDecoration ??
-                BoxDecoration(
-                  border: Border(
-                    bottom: BorderSide(
-                      color: Theme.of(context).colorScheme.outlineVariant,
-                    ),
-                  ),
-                ),
-            child: Row(
-              spacing: 4,
-              children: [
-                Expanded(
-                  child: Text(
-                    title ?? 'Your recent updates',
-                    style: Theme.of(context).textTheme.titleLarge?.merge(
-                          titleStyle,
+    builder: (context) {
+      String? serverTitle;
+      return StatefulBuilder(
+        builder: (context, setState) => ConstrainedBox(
+          constraints: BoxConstraints(
+            maxHeight: MediaQuery.sizeOf(context).height * heightFactor,
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Container(
+                padding: titlePadding ??
+                    EdgeInsets.fromLTRB(16, 8, showCloseButton ? 8 : 16, 0),
+                decoration: titleDecoration ??
+                    BoxDecoration(
+                      border: Border(
+                        bottom: BorderSide(
+                          color: Theme.of(context).colorScheme.outlineVariant,
                         ),
-                  ),
+                      ),
+                    ),
+                child: Row(
+                  spacing: 4,
+                  children: [
+                    Expanded(
+                      child: Text(
+                        title ?? serverTitle ?? kDefaultUpdatifyTitle,
+                        style: Theme.of(context).textTheme.titleLarge?.merge(
+                              titleStyle,
+                            ),
+                      ),
+                    ),
+                    if (showCloseButton)
+                      CloseButton(
+                        color: closeButtonColor,
+                        style: closeButtonStyle,
+                      ),
+                  ],
                 ),
-                if (showCloseButton)
-                  CloseButton(
-                    color: closeButtonColor,
-                    style: closeButtonStyle,
-                  ),
-              ],
-            ),
+              ),
+              Flexible(
+                child: UpdatifyWidget(
+                  projectId: projectId,
+                  service: service,
+                  enablePostViewTracking: enablePostViewTracking,
+                  voteBuilder: voteBuilder,
+                  onConfig: (config) {
+                    if (title == null && config.widgetTitle != serverTitle) {
+                      setState(() => serverTitle = config.widgetTitle);
+                    }
+                  },
+                  itemDecoration: itemDecoration,
+                  itemBuilder: itemBuilder,
+                  dividerBuilder: dividerBuilder,
+                  controller: controller,
+                  reverse: reverse,
+                  physics: physics,
+                  padding: contentPadding ?? const EdgeInsets.only(bottom: 16),
+                  poweredByAlignment: MainAxisAlignment.center,
+                ),
+              ),
+            ],
           ),
-          Flexible(
-            child: UpdatifyWidget(
-              projectId: projectId,
-              service: service,
-              enablePostViewTracking: enablePostViewTracking,
-              itemDecoration: itemDecoration,
-              itemBuilder: itemBuilder,
-              dividerBuilder: dividerBuilder,
-              controller: controller,
-              reverse: reverse,
-              physics: physics,
-              padding: contentPadding ?? const EdgeInsets.only(bottom: 16),
-              poweredByAlignment: MainAxisAlignment.center,
-            ),
-          ),
-        ],
-      ),
-    ),
+        ),
+      );
+    },
   );
 }
 
@@ -294,6 +344,8 @@ class UpdatifyWidget extends StatefulWidget {
     this.padding,
     this.service,
     this.enablePostViewTracking = true,
+    this.voteBuilder,
+    this.onConfig,
     this.poweredByAlignment = MainAxisAlignment.end,
     super.key,
   });
@@ -337,6 +389,23 @@ class UpdatifyWidget extends StatefulWidget {
   /// Defaults to `true`. Set to `false` to disable view tracking entirely.
   final bool enablePostViewTracking;
 
+  /// Optional custom builder for a post's vote control.
+  ///
+  /// Receives the viewer's current vote and an `onVote` callback that casts a
+  /// vote (calling it with the already-active [VoteType] clears it). When
+  /// omitted, a default thumbs up/down control is shown. Whether voting appears
+  /// at all is governed by the project's dashboard setting
+  /// ([UpdatifyConfig.votingEnabled]), not the client.
+  final UpdatifyVoteBuilder? voteBuilder;
+
+  /// Called once the project [UpdatifyConfig] (voting toggle, widget title)
+  /// has been fetched alongside the posts.
+  ///
+  /// Lets a host react to server-driven settings - for example to render the
+  /// server's [UpdatifyConfig.widgetTitle]. The bundled popups use this to fill
+  /// in their title when the caller didn't pass one.
+  final void Function(UpdatifyConfig config)? onConfig;
+
   /// Horizontal alignment of the "Powered by updatify.io" footer.
   ///
   /// Defaults to [MainAxisAlignment.end]. The bottom sheet centers it so the
@@ -348,8 +417,12 @@ class UpdatifyWidget extends StatefulWidget {
 }
 
 class _UpdatifyWidgetState extends State<UpdatifyWidget> {
-  late Future<List<UpdatifyPost>> _postsFuture;
+  late Future<UpdatifyUpdates> _updatesFuture;
   late UpdatifyService _service;
+
+  /// The project config from the last successful fetch. `null` until loaded;
+  /// callers should treat that as "use defaults".
+  UpdatifyConfig? _config;
 
   /// Preferences key under which the anonymous tracking id is persisted.
   static const _trackingIdKey = 'updatify.tracking_target_id';
@@ -374,12 +447,64 @@ class _UpdatifyWidgetState extends State<UpdatifyWidget> {
   /// tracked once per widget lifetime.
   final _trackedIds = <String>{};
 
+  /// This device's active vote per update id. Seeded from local storage on
+  /// open and kept in sync as the viewer votes; the server remains the source
+  /// of truth.
+  final Map<String, VoteType> _votes = {};
+
   @override
   void initState() {
     super.initState();
     _service = widget.service ?? UpdatifyService();
-    _postsFuture = _loadPosts();
+    _updatesFuture = _loadUpdates();
     _saveLastOpened();
+    _loadVotes();
+  }
+
+  /// Loads this device's previously cast votes so the controls reflect them
+  /// when the popup opens. Best-effort: a storage failure just leaves votes
+  /// unset.
+  Future<void> _loadVotes() async {
+    try {
+      final stored = await UpdatifyPrefs.votes(widget.projectId);
+      if (mounted && stored.isNotEmpty) {
+        setState(() => _votes.addAll(stored));
+      }
+    } catch (_) {}
+  }
+
+  /// Casts [type] on [post] for this device.
+  ///
+  /// Voting toggles: repeating the active vote clears it, switching replaces
+  /// it. The UI updates optimistically, then reconciles with the reaction the
+  /// server reports (and persists it locally); a failure reverts the change.
+  Future<void> _onVote(UpdatifyPost post, VoteType type) async {
+    final previous = _votes[post.id];
+    final optimistic = previous == type ? null : type;
+    setState(() => _applyVote(post.id, optimistic));
+    try {
+      final trackingTargetId = await _trackingTargetId;
+      final recorded = await _service.vote(
+        projectId: widget.projectId,
+        updateId: post.id,
+        trackingTargetId: trackingTargetId,
+        reaction: type,
+      );
+      if (mounted) setState(() => _applyVote(post.id, recorded));
+      await UpdatifyPrefs.setVote(widget.projectId, post.id, recorded);
+    } catch (_) {
+      // Revert to the pre-tap state on any failure.
+      if (mounted) setState(() => _applyVote(post.id, previous));
+    }
+  }
+
+  /// Sets or clears the in-memory vote for [updateId]. Call inside [setState].
+  void _applyVote(String updateId, VoteType? vote) {
+    if (vote == null) {
+      _votes.remove(updateId);
+    } else {
+      _votes[updateId] = vote;
+    }
   }
 
   Future<void> _saveLastOpened() async {
@@ -414,9 +539,9 @@ class _UpdatifyWidgetState extends State<UpdatifyWidget> {
     if (oldWidget.service != widget.service) {
       if (oldWidget.service == null) _service.dispose();
       _service = widget.service ?? UpdatifyService();
-      _postsFuture = _loadPosts();
+      _updatesFuture = _loadUpdates();
     } else if (oldWidget.projectId != widget.projectId) {
-      _postsFuture = _loadPosts();
+      _updatesFuture = _loadUpdates();
     }
   }
 
@@ -427,12 +552,20 @@ class _UpdatifyWidgetState extends State<UpdatifyWidget> {
     super.dispose();
   }
 
-  Future<List<UpdatifyPost>> _loadPosts() async {
+  Future<UpdatifyUpdates> _loadUpdates() async {
     // Ensure `intl` locale data is available before posts render their dates,
     // otherwise `DateFormat` throws `LocaleDataException` under non-en_US
     // locales when the host app hasn't initialized formatting itself.
     await initializeDateFormatting();
-    return _service.fetchPosts(widget.projectId);
+    final updates = await _service.fetchUpdates(widget.projectId);
+    // Surface the config outside build (the future is still resolving here, so
+    // setState is safe) so voting honors the server toggle and hosts - the
+    // bundled popups included - can react to it.
+    if (mounted) {
+      setState(() => _config = updates.config);
+      widget.onConfig?.call(updates.config);
+    }
+    return updates;
   }
 
   @override
@@ -449,8 +582,8 @@ class _UpdatifyWidgetState extends State<UpdatifyWidget> {
   }
 
   Widget _buildList(BuildContext context) {
-    return FutureBuilder<List<UpdatifyPost>>(
-      future: _postsFuture,
+    return FutureBuilder<UpdatifyUpdates>(
+      future: _updatesFuture,
       builder: (context, snapshot) {
         if (snapshot.connectionState == ConnectionState.waiting) {
           return const Center(child: CircularProgressIndicator());
@@ -458,7 +591,7 @@ class _UpdatifyWidgetState extends State<UpdatifyWidget> {
         if (snapshot.hasError) {
           return const Center(child: Text('Failed to load updates'));
         }
-        final items = snapshot.data!;
+        final items = snapshot.data!.posts;
         return ListView.separated(
           controller: widget.controller,
           itemBuilder: (context, index) {
@@ -470,7 +603,11 @@ class _UpdatifyWidgetState extends State<UpdatifyWidget> {
                 _trackView(post);
               },
               child: widget.itemBuilder?.call(context, post) ??
-                  _PostWidget(post, decoration: widget.itemDecoration),
+                  _PostWidget(
+                    post,
+                    decoration: widget.itemDecoration,
+                    voteControl: _buildVoteControl(context, post),
+                  ),
             );
           },
           separatorBuilder: (context, _) {
@@ -485,16 +622,35 @@ class _UpdatifyWidgetState extends State<UpdatifyWidget> {
       },
     );
   }
+
+  /// Builds the vote control for [post], or `null` when voting is disabled.
+  ///
+  /// Uses [UpdatifyWidget.voteBuilder] when supplied, otherwise the default
+  /// thumbs up/down control. The `onVote` callback hides all toggle,
+  /// networking, and persistence logic.
+  Widget? _buildVoteControl(BuildContext context, UpdatifyPost post) {
+    // Voting is governed entirely by the project's dashboard setting. A missing
+    // config defaults to enabled, so it appears until the server says otherwise.
+    if (!(_config?.votingEnabled ?? true)) return null;
+    final current = _votes[post.id];
+    void onVote(VoteType type) => _onVote(post, type);
+    return widget.voteBuilder?.call(context, current, onVote) ??
+        _VoteBar(currentVote: current, onVote: onVote);
+  }
 }
 
 class _PostWidget extends StatelessWidget {
   const _PostWidget(
     this.post, {
     required this.decoration,
+    this.voteControl,
   });
 
   final UpdatifyPost post;
   final UpdatifyPostDecoration decoration;
+
+  /// The vote control rendered beneath the post, or `null` when voting is off.
+  final Widget? voteControl;
 
   @override
   Widget build(BuildContext context) {
@@ -584,6 +740,8 @@ class _PostWidget extends StatelessWidget {
               ),
             ),
           ),
+        // VOTE CONTROL
+        if (voteControl != null) voteControl!,
       ],
     );
   }
@@ -688,6 +846,43 @@ class _PostWidget extends StatelessWidget {
   ) {
     debugPrintStack(stackTrace: stackTrace, label: error.toString());
     return const Placeholder();
+  }
+}
+
+/// The default vote control: theme-styled thumbs up/down buttons that
+/// highlight the viewer's active choice.
+class _VoteBar extends StatelessWidget {
+  const _VoteBar({required this.currentVote, required this.onVote});
+
+  final VoteType? currentVote;
+  final void Function(VoteType vote) onVote;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+
+    Widget button(VoteType type, IconData active, IconData inactive) {
+      final selected = currentVote == type;
+      return IconButton(
+        onPressed: () => onVote(type),
+        iconSize: 20,
+        visualDensity: VisualDensity.compact,
+        color: selected ? scheme.primary : scheme.onSurfaceVariant,
+        tooltip: type == VoteType.up ? 'Upvote' : 'Downvote',
+        icon: Icon(selected ? active : inactive),
+      );
+    }
+
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 8),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.end,
+        children: [
+          button(VoteType.up, Icons.thumb_up, Icons.thumb_up_outlined),
+          button(VoteType.down, Icons.thumb_down, Icons.thumb_down_outlined),
+        ],
+      ),
+    );
   }
 }
 

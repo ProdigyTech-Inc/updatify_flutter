@@ -6,15 +6,14 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:example/main.dart';
 
 void main() {
-  testWidgets('renders the app scaffold with the release notes button',
+  testWidgets('renders the app scaffold with the presentation actions',
       (WidgetTester tester) async {
     await tester.pumpWidget(const App());
     await tester.pump();
 
-    expect(find.text('Updatify'), findsOneWidget);
-    expect(
-      find.widgetWithText(ElevatedButton, 'Show release notes'),
-      findsOneWidget,
-    );
+    expect(find.text('Updatify Flutter'), findsOneWidget);
+    expect(find.text('Modal dialog'), findsOneWidget);
+    expect(find.text('Bottom sheet'), findsOneWidget);
+    expect(find.text('Custom vote control'), findsOneWidget);
   });
 }
