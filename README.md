@@ -1,4 +1,4 @@
-`UpdatifyWidget` is a Flutter widget designed to seamlessly integrate with the Updatify service. It
+`UpdatifyWidget` is a Flutter widget designed to seamlessly integrate with the [Updatify](https://updatify.io) tool. It
 allows to display recent updates, announcements, or notifications from projects directly within SaaS
 applications. By leveraging the Updatify API, the widget provides a user-friendly interface for
 showcasing project updates, enhancing user engagement and communication.
@@ -38,6 +38,12 @@ UpdatifyTrigger(
 )
 ```
 
+### FlutterFlow
+
+Building with [FlutterFlow](https://flutterflow.io)? See how you can integrate
+Updatify with your FlutterFlow application in the
+[FlutterFlow integration](#flutterflow-integration) section below.
+
 ## Screenshots
 
 | Desktop | Mobile | Bottom sheet |
@@ -47,6 +53,86 @@ UpdatifyTrigger(
 The example app, showing a trigger button wired up in an app bar:
 
 ![Updatify Flutter example app](https://raw.githubusercontent.com/ProdigyTech-Inc/updatify_flutter/main/screenshots/example.png)
+
+## FlutterFlow integration
+
+FlutterFlow can't drop a pub package onto the canvas directly, but it has
+first-class support for packages through **Custom Code**. Since Updatify's main
+surface is a single widget (`UpdatifyTrigger`), the cleanest path is a **Custom
+Widget** that wraps it.
+
+### 1. Add the dependency
+
+1. Open your project's **Custom Code** page from the left nav.
+2. In the **Dependencies** panel (pubspec dependencies), add:
+
+   ```yaml
+   updatify_flutter: ^1.4.0
+   ```
+
+3. Save. FlutterFlow runs `pub get` on its build server.
+
+### 2. Create a Custom Widget
+
+Custom Code → **Add → Widget**, name it `UpdatifyButton`, and paste:
+
+```dart
+// Automatic FlutterFlow imports
+import '/flutter_flow/flutter_flow_theme.dart';
+import '/flutter_flow/flutter_flow_util.dart';
+import '/custom_code/widgets/index.dart';
+import '/flutter_flow/custom_functions.dart';
+import 'package:flutter/material.dart';
+// Begin custom widget code
+import 'package:updatify_flutter/updatify_flutter.dart';
+
+class UpdatifyButton extends StatelessWidget {
+  const UpdatifyButton({
+    super.key,
+    this.width,
+    this.height,
+    required this.projectId,
+    this.useBottomSheet = false,
+  });
+
+  final double? width;
+  final double? height;
+  final String projectId;
+  final bool useBottomSheet;
+
+  @override
+  Widget build(BuildContext context) {
+    return UpdatifyTrigger(
+      projectId: projectId,
+      popupType: useBottomSheet
+          ? UpdatifyPopupType.bottomSheet
+          : UpdatifyPopupType.modal,
+    );
+  }
+}
+```
+
+`width` and `height` are added automatically by FlutterFlow for every custom
+widget; leave them in the constructor even though the trigger is icon-sized.
+On the editor's right-hand panel, declare the `projectId` (String, required)
+and `useBottomSheet` (bool) parameters so they're settable from the visual
+builder, then **Compile**.
+
+### 3. Drop it on a page
+
+`UpdatifyButton` now appears under **Custom** in the widget palette. Place it in
+an AppBar's actions (or anywhere), and set `projectId` to the id you copied from
+your Updatify project settings.
+
+A few things to keep in mind:
+
+- **Custom widgets only run in Test/Run mode or a real build.** On the design
+  canvas they render as a placeholder box, so the widget won't hit the Updatify
+  API until you preview or build.
+- **`shared_preferences` works normally** in FlutterFlow builds, so the "new
+  updates" indicator and last-viewed tracking behave as expected.
+- Prefer opening the popup from an existing button's action flow? Wrap
+  `showUpdatifyDialog(...)` in a **Custom Action** instead of a widget.
 
 ## Customization
 

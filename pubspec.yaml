@@ -1,6 +1,6 @@
 name: updatify_flutter
 description: "A Flutter widget for displaying release notes, product updates, and announcements from the Updatify service."
-version: 1.4.0
+version: 1.4.1
 homepage: https://updatify.io
 repository: https://github.com/ProdigyTech-Inc/updatify_flutter
 issue_tracker: https://github.com/ProdigyTech-Inc/updatify_flutter/issues

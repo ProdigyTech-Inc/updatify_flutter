@@ -1,3 +1,7 @@
+## 1.4.1
+
+* Readme update. Added help section about integrating UpdatifyFlutter widget into FlutterFlow app.
+
 ## 1.4.0
 
 * Added up/down voting on posts. Each post shows a thumbs up/down control that
