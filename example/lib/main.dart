@@ -181,6 +181,7 @@ class _AppState extends State<App> {
             child: UpdatifyTrigger(
               key: _triggerKey,
               projectId: _projectId,
+              checkInterval: const Duration(seconds: 15),
               borderRadius: BorderRadius.circular(6),
               width: _dialogWidth(context),
             ),

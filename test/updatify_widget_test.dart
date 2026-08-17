@@ -177,6 +177,144 @@ void main() {
     expect(tester.getSize(block).width, 400 - 16 * 2);
   });
 
+  testWidgets('strips the editor page-cut marker', (tester) async {
+    // The page-cut element verbatim from the live API response for the example
+    // project, with the surrounding content trimmed to the adjacent blocks.
+    const json = r'''
+{
+  "data": [
+    {
+      "id": "1",
+      "post_type": "announcement",
+      "created_at": "2026-01-01T00:00:00Z",
+      "title": "T",
+      "body": "<p>Above the cut</p><div data-page-cut=\"true\" class=\"page-cut my-4\"><hr class=\"border-t-2 border-dashed border-gray-300\"><div class=\"text-center text-xs text-gray-500 mt-2 font-medium\">Page Cut - Content below will be hidden on index page</div></div><p>Below the cut</p>"
+    }
+  ]
+}
+''';
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: UpdatifyWidget(
+            projectId: 'p1',
+            service: _serviceReturning(json),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    final text = tester
+        .widgetList<RichText>(find.byType(RichText))
+        .map((r) => r.text.toPlainText())
+        .join('\n');
+
+    // The marker's caption and its dashed rule are both gone...
+    expect(text, isNot(contains('Page Cut')));
+    expect(find.byType(Divider), findsNothing);
+    // ...while the content on both sides of the cut still renders.
+    expect(text, contains('Above the cut'));
+    expect(text, contains('Below the cut'));
+  });
+
+  group('blockquotes and horizontal rules', () {
+    const json = '''
+{
+  "data": [
+    {
+      "id": "1",
+      "post_type": "update",
+      "created_at": "2026-01-01T00:00:00Z",
+      "title": "T",
+      "body": "<p>Intro</p><blockquote><p>Quoted</p></blockquote><hr><p>Outro</p>"
+    }
+  ]
+}
+''';
+
+    Future<void> pumpPost(
+      WidgetTester tester, {
+      UpdatifyPostDecoration decoration = const UpdatifyPostDecoration(),
+    }) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: UpdatifyWidget(
+              projectId: 'p1',
+              service: _serviceReturning(json),
+              itemDecoration: decoration,
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+    }
+
+    /// The container wrapping the blockquote content.
+    Container quoteContainer(WidgetTester tester) => tester.widget<Container>(
+          find
+              .ancestor(
+                of: find.text('Quoted', findRichText: true),
+                matching: find.byType(Container),
+              )
+              .first,
+        );
+
+    testWidgets('default to a leading bar and a hairline rule',
+        (tester) async {
+      await pumpPost(tester);
+
+      final border = (quoteContainer(tester).decoration as BoxDecoration).border;
+      expect(
+        border,
+        isA<Border>()
+            .having((b) => b.left.width, 'leading bar width', 3)
+            .having((b) => b.top, 'top side', BorderSide.none),
+      );
+
+      // The package default rule is 5px thick, which overpowers 14px body text.
+      expect(tester.widget<Divider>(find.byType(Divider)).thickness, 1);
+    });
+
+    testWidgets('honor the decoration overrides', (tester) async {
+      await pumpPost(
+        tester,
+        decoration: const UpdatifyPostDecoration(
+          blockquoteDecoration: BoxDecoration(color: Color(0xFF00FF00)),
+          blockquotePadding: EdgeInsets.all(20),
+          horizontalRuleThickness: 4,
+          horizontalRuleColor: Color(0xFFFF0000),
+        ),
+      );
+
+      final quote = quoteContainer(tester);
+      expect(
+        (quote.decoration as BoxDecoration).color,
+        const Color(0xFF00FF00),
+      );
+      expect(quote.padding, const EdgeInsets.all(20));
+
+      final rule = tester.widget<Divider>(find.byType(Divider));
+      expect(rule.thickness, 4);
+      expect(rule.color, const Color(0xFFFF0000));
+    });
+
+    testWidgets('render the surrounding paragraphs alongside the quote',
+        (tester) async {
+      await pumpPost(tester);
+
+      final text = tester
+          .widgetList<RichText>(find.byType(RichText))
+          .map((r) => r.text.toPlainText())
+          .join('\n');
+      expect(text, contains('Intro'));
+      expect(text, contains('Quoted'));
+      expect(text, contains('Outro'));
+    });
+  });
+
   testWidgets('reports a view once per post that becomes visible',
       (tester) async {
     final requests = <http.Request>[];

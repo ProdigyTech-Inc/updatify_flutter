@@ -162,10 +162,24 @@ UpdatifyTrigger(
 | Parameter | Effect |
 | --- | --- |
 | `builder` | Renders the control from `(context, hasNewUpdates, openUpdates)`. Defaults to a bell icon with a ping. |
+| `checkInterval` | How often to re-check for new releases while mounted, so the ping appears without a restart. Defaults to `null` (check once per mount). |
 | `pingColor` | Color of the default ping. A `PingColor` preset (`red`, `yellow`, `green`, `blue`) or any custom `Color`. Defaults to `PingColor.red`. |
 | `popupType` | Whether tapping opens a modal dialog (`UpdatifyPopupType.modal`, the default) or a bottom sheet (`UpdatifyPopupType.bottomSheet`, better on mobile). |
 | `alwaysShowIndicator` | Forces the indicator on regardless of unseen updates. Useful for previewing. |
 | *(dialog options)* | All `showUpdatifyDialog` parameters below are accepted and forwarded. |
+
+By default the trigger checks for unseen updates when it mounts, so a release
+published mid-session only lights the ping on the next app start. Pass
+`checkInterval` to keep checking while the app runs:
+
+```dart
+UpdatifyTrigger(
+  projectId: projectId,
+  checkInterval: const Duration(hours: 1),
+)
+```
+
+Checks pause while the app is backgrounded and stop once the ping is lit.
 
 To mark updates as unseen again (e.g. in tests or demos), call
 `UpdatifyTrigger.resetLastViewed(projectId)`, then rebuild the trigger.
@@ -280,6 +294,14 @@ UpdatifyTrigger(
       color: Colors.grey.shade100,
       borderRadius: BorderRadius.circular(6),
     ),
+    // Blockquotes - defaults to a theme-tinted bar on the leading edge
+    blockquoteDecoration: BoxDecoration(
+      border: Border(left: BorderSide(color: Colors.grey.shade400, width: 3)),
+    ),
+    blockquotePadding: const EdgeInsets.fromLTRB(12, 4, 8, 4),
+    // Horizontal rules ("---")
+    horizontalRuleThickness: 1,
+    horizontalRuleColor: Colors.grey.shade300,
     // Type chip ("Update", "Announcement", "Bug Fix", "Feature Highlight")
     chipStyle: const TextStyle(fontWeight: FontWeight.w600),
     chipDecoration: BoxDecoration(
@@ -311,6 +333,8 @@ UpdatifyTrigger(
 | Title | `titleStyle`, `titleAlign` |
 | Body | `bodyStyle`, `bodyAlign`, `bodyPadding` |
 | Code | `codeStyle`, `codeBlockDecoration` |
+| Blockquote | `blockquoteStyle`, `blockquoteDecoration`, `blockquotePadding` |
+| Horizontal rule | `horizontalRuleThickness`, `horizontalRuleColor` |
 | Chip | `chipStyle`, `chipDecoration`, `chipPadding`, `chipPosition`, `chipColors` |
 | Header | `headerStyle`, `headerDecoration`, `headerPadding`, `headerHorizontalSpacing`, `headerVerticalSpacing`, `headerVerticalDirection` |
 | Image | `imagePadding`, `imageLoadingBuilder`, `imageErrorBuilder` |

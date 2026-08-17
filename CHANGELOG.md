@@ -1,3 +1,17 @@
+## 1.5.0
+
+* Added `checkInterval` on `UpdatifyTrigger` to re-check for unseen updates
+  while mounted. Defaults to `null` (one check per mount). Checks pause while
+  the app is backgrounded, run a catch-up on resume, and stop while the
+  indicator is lit.
+* Post bodies now strip elements marked `data-page-cut="true"`, including nested
+  content, so the editor's page-cut rule and caption no longer render.
+* Added blockquote styling on `UpdatifyPostDecoration`: `blockquoteStyle`,
+  `blockquoteDecoration`, `blockquotePadding`. Defaults to a theme-tinted bar on
+  the leading edge instead of an undecorated block.
+* Added `horizontalRuleThickness` and `horizontalRuleColor` on
+  `UpdatifyPostDecoration`. Rules now default to 1px rather than 5px.
+
 ## 1.4.1
 
 * Readme update. Added help section about integrating UpdatifyFlutter widget into FlutterFlow app.

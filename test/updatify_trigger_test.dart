@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -49,6 +50,28 @@ UpdatifyService _timeAwareService(List<http.Request> log) {
     }),
   );
 }
+
+/// An [UpdatifyService] that reads the unseen count from [count] on every
+/// request, so a test can change what the server reports mid-session. Every
+/// request is appended to [log].
+UpdatifyService _pollingService(int Function() count, List<http.Request> log) {
+  return UpdatifyService(
+    client: MockClient((request) async {
+      log.add(request);
+      if (request.url.path.endsWith('/updates_since')) {
+        return http.Response(jsonEncode({'result': count()}), 200);
+      }
+      if (request.url.path.endsWith('/updates')) {
+        return http.Response(_updatesJson, 200);
+      }
+      return http.Response('', 200);
+    }),
+  );
+}
+
+/// The number of `updates_since` checks recorded in [log].
+int _checkCount(List<http.Request> log) =>
+    log.where((r) => r.url.path.endsWith('/updates_since')).length;
 
 /// Wraps [trigger] in a minimal app so it can be pumped.
 Widget _app(Widget trigger) => MaterialApp(home: Scaffold(body: trigger));
@@ -213,6 +236,219 @@ void main() {
     expect(find.byType(BottomSheet), findsOneWidget);
     expect(find.byType(AlertDialog), findsNothing);
     expect(find.textContaining('v1.9.0'), findsOneWidget);
+  });
+
+  group('checkInterval', () {
+    const interval = Duration(minutes: 5);
+
+    testWidgets('checks only once per mount when omitted', (tester) async {
+      final log = <http.Request>[];
+      await tester.pumpWidget(
+        _app(
+          UpdatifyTrigger(
+            projectId: 'p1',
+            service: _pollingService(() => 0, log),
+            builder: (context, hasNew, open) => const Icon(Icons.notifications),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(_checkCount(log), 1);
+
+      await tester.pump(const Duration(hours: 1));
+      await tester.pumpAndSettle();
+      expect(_checkCount(log), 1);
+    });
+
+    testWidgets('lights the indicator for a release published mid-session',
+        (tester) async {
+      final log = <http.Request>[];
+      var count = 0;
+      late bool hasNewUpdates;
+      await tester.pumpWidget(
+        _app(
+          UpdatifyTrigger(
+            projectId: 'p1',
+            checkInterval: interval,
+            service: _pollingService(() => count, log),
+            builder: (context, hasNew, open) {
+              hasNewUpdates = hasNew;
+              return const Icon(Icons.notifications);
+            },
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(hasNewUpdates, isFalse);
+      expect(_checkCount(log), 1);
+
+      // Nothing new yet: the tick fires but the indicator stays off.
+      await tester.pump(interval);
+      await tester.pumpAndSettle();
+      expect(_checkCount(log), 2);
+      expect(hasNewUpdates, isFalse);
+
+      // A release lands, and the next tick picks it up.
+      count = 1;
+      await tester.pump(interval);
+      await tester.pumpAndSettle();
+      expect(_checkCount(log), 3);
+      expect(hasNewUpdates, isTrue);
+    });
+
+    testWidgets('stops polling once the indicator is lit', (tester) async {
+      final log = <http.Request>[];
+      await tester.pumpWidget(
+        _app(
+          UpdatifyTrigger(
+            projectId: 'p1',
+            checkInterval: interval,
+            service: _pollingService(() => 1, log),
+            builder: (context, hasNew, open) => const Icon(Icons.notifications),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(_checkCount(log), 1);
+
+      await tester.pump(interval * 4);
+      await tester.pumpAndSettle();
+      expect(_checkCount(log), 1);
+    });
+
+    testWidgets('pauses while backgrounded and catches up on resume',
+        (tester) async {
+      final log = <http.Request>[];
+      var count = 0;
+      late bool hasNewUpdates;
+      await tester.pumpWidget(
+        _app(
+          UpdatifyTrigger(
+            projectId: 'p1',
+            checkInterval: interval,
+            service: _pollingService(() => count, log),
+            builder: (context, hasNew, open) {
+              hasNewUpdates = hasNew;
+              return const Icon(Icons.notifications);
+            },
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(_checkCount(log), 1);
+
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
+      await tester.pump(interval * 3);
+      await tester.pumpAndSettle();
+      expect(_checkCount(log), 1, reason: 'no polling while backgrounded');
+
+      count = 1;
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await tester.pumpAndSettle();
+      expect(_checkCount(log), 2, reason: 'immediate catch-up on resume');
+      expect(hasNewUpdates, isTrue);
+    });
+
+    testWidgets('a slow check cannot relight the indicator after opening',
+        (tester) async {
+      // Each check parks on a completer so the test controls the order in which
+      // responses land.
+      final pending = <Completer<int>>[];
+      final service = UpdatifyService(
+        client: MockClient((request) async {
+          if (request.url.path.endsWith('/updates_since')) {
+            final completer = Completer<int>();
+            pending.add(completer);
+            return http.Response(
+              jsonEncode({'result': await completer.future}),
+              200,
+            );
+          }
+          if (request.url.path.endsWith('/updates')) {
+            return http.Response(_updatesJson, 200);
+          }
+          return http.Response('', 200);
+        }),
+      );
+
+      late bool hasNewUpdates;
+      await tester.pumpWidget(
+        _app(
+          UpdatifyTrigger(
+            projectId: 'p1',
+            checkInterval: interval,
+            service: service,
+            builder: (context, hasNew, open) {
+              hasNewUpdates = hasNew;
+              return IconButton(
+                onPressed: open,
+                icon: const Icon(Icons.notifications),
+              );
+            },
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      // The mount check reports nothing unseen.
+      pending[0].complete(0);
+      await tester.pumpAndSettle();
+      expect(hasNewUpdates, isFalse);
+
+      // A tick starts a check that will report an unseen release, but its
+      // response has not landed yet.
+      await tester.pump(interval);
+      await tester.pumpAndSettle();
+      expect(pending, hasLength(2));
+
+      // Meanwhile the user opens and closes the popup, which stamps a fresh
+      // last-opened time and checks again.
+      await tester.tap(find.byType(IconButton));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byType(CloseButton));
+      await tester.pumpAndSettle();
+      expect(pending, hasLength(3));
+      pending[2].complete(0);
+      await tester.pumpAndSettle();
+      expect(hasNewUpdates, isFalse);
+
+      // The stale in-flight response now lands. It read an older last-opened
+      // time, so it must not relight what the user has already seen.
+      pending[1].complete(1);
+      await tester.pumpAndSettle();
+      expect(hasNewUpdates, isFalse);
+    });
+
+    testWidgets('starts and stops polling as the interval changes',
+        (tester) async {
+      final log = <http.Request>[];
+      // One service instance across pumps, so didUpdateWidget sees only the
+      // interval change.
+      final service = _pollingService(() => 0, log);
+      Widget build(Duration? checkInterval) => _app(
+            UpdatifyTrigger(
+              projectId: 'p1',
+              checkInterval: checkInterval,
+              service: service,
+              builder: (context, hasNew, open) =>
+                  const Icon(Icons.notifications),
+            ),
+          );
+
+      await tester.pumpWidget(build(null));
+      await tester.pumpAndSettle();
+      expect(_checkCount(log), 1);
+
+      await tester.pumpWidget(build(interval));
+      await tester.pump(interval);
+      await tester.pumpAndSettle();
+      expect(_checkCount(log), 2, reason: 'polling starts when set');
+
+      await tester.pumpWidget(build(null));
+      await tester.pump(interval * 3);
+      await tester.pumpAndSettle();
+      expect(_checkCount(log), 2, reason: 'polling stops when cleared');
+    });
   });
 
   testWidgets('resetLastViewed marks updates unseen again', (tester) async {

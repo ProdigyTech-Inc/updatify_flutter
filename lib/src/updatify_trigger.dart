@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:updatify_flutter/src/updatify_prefs.dart';
 import 'package:updatify_flutter/src/updatify_widget.dart';
@@ -54,6 +56,7 @@ class UpdatifyTrigger extends StatefulWidget {
   const UpdatifyTrigger({
     required this.projectId,
     this.builder,
+    this.checkInterval,
     this.alwaysShowIndicator = false,
     this.pingColor = PingColor.red,
     this.popupType = UpdatifyPopupType.modal,
@@ -86,7 +89,10 @@ class UpdatifyTrigger extends StatefulWidget {
     this.enablePostViewTracking = true,
     this.voteBuilder,
     super.key,
-  });
+  }) : assert(
+          checkInterval == null || checkInterval > Duration.zero,
+          'checkInterval must be greater than zero.',
+        );
 
   /// The unique identifier of the Updatify project.
   final String projectId;
@@ -95,6 +101,15 @@ class UpdatifyTrigger extends StatefulWidget {
   /// dot (shown while [UpdatifyTriggerBuilder]'s `hasNewUpdates` is `true`) is
   /// used.
   final UpdatifyTriggerBuilder? builder;
+
+  /// How often to re-check for new updates while this trigger is mounted, so
+  /// the indicator lights up for releases published mid-session.
+  ///
+  /// Defaults to `null`, which checks once per mount (plus after every open).
+  /// Must be greater than zero. Checks pause while the app is backgrounded,
+  /// resume with an immediate catch-up, and stop once the indicator is lit,
+  /// since only opening the popup clears it.
+  final Duration? checkInterval;
 
   /// When `true`, the "new updates" indicator is always shown, regardless of
   /// whether newer posts actually exist. Useful for previewing the indicator
@@ -208,16 +223,29 @@ class UpdatifyTrigger extends StatefulWidget {
   State<UpdatifyTrigger> createState() => _UpdatifyTriggerState();
 }
 
-class _UpdatifyTriggerState extends State<UpdatifyTrigger> {
+class _UpdatifyTriggerState extends State<UpdatifyTrigger>
+    with WidgetsBindingObserver {
   late UpdatifyService _service;
 
   bool _hasNewUpdates = false;
+
+  /// Drives [UpdatifyTrigger.checkInterval]; `null` when checks are one-shot or
+  /// while the app is backgrounded.
+  Timer? _timer;
+
+  /// Whether a check is currently awaiting a response.
+  bool _checking = false;
+
+  /// Incremented per check so a slow response cannot overwrite a newer result.
+  int _checkGeneration = 0;
 
   @override
   void initState() {
     super.initState();
     _service = widget.service ?? UpdatifyService();
+    WidgetsBinding.instance.addObserver(this);
     _check();
+    _restartTimer();
   }
 
   @override
@@ -230,12 +258,44 @@ class _UpdatifyTriggerState extends State<UpdatifyTrigger> {
     } else if (oldWidget.projectId != widget.projectId) {
       _check();
     }
+    if (oldWidget.checkInterval != widget.checkInterval) _restartTimer();
   }
 
   @override
   void dispose() {
+    _timer?.cancel();
+    WidgetsBinding.instance.removeObserver(this);
     if (widget.service == null) _service.dispose();
     super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    super.didChangeAppLifecycleState(state);
+    if (widget.checkInterval == null) return;
+    if (state == AppLifecycleState.resumed) {
+      // A backgrounded app misses ticks, so catch up before resuming the cycle.
+      _check();
+      _restartTimer();
+    } else {
+      _timer?.cancel();
+      _timer = null;
+    }
+  }
+
+  /// Starts (or stops, when [UpdatifyTrigger.checkInterval] is `null`) the
+  /// periodic check, discarding any timer already running.
+  void _restartTimer() {
+    _timer?.cancel();
+    final interval = widget.checkInterval;
+    _timer = interval == null ? null : Timer.periodic(interval, _onTick);
+  }
+
+  void _onTick(Timer _) {
+    // Only opening the popup clears the indicator, and that re-checks on its
+    // own, so polling while it is lit would spend requests to learn nothing.
+    if (_hasNewUpdates || _checking) return;
+    _check();
   }
 
   /// Asks the API how many updates exist since this project was last opened and
@@ -244,8 +304,11 @@ class _UpdatifyTriggerState extends State<UpdatifyTrigger> {
   /// Runs asynchronously; the indicator appears once the count comes back. When
   /// never opened, counts from the epoch so any existing update lights it up.
   /// Best-effort: a failure leaves the indicator off rather than surfacing an
-  /// error.
+  /// error. Concurrent checks resolve to whichever was issued last, since that
+  /// one read the freshest last-opened time.
   Future<void> _check() async {
+    final generation = ++_checkGeneration;
+    _checking = true;
     var hasNew = false;
     try {
       final since = await UpdatifyPrefs.lastOpened(widget.projectId) ??
@@ -254,8 +317,12 @@ class _UpdatifyTriggerState extends State<UpdatifyTrigger> {
       hasNew = count > 0;
     } catch (_) {
       hasNew = false;
+    } finally {
+      if (generation == _checkGeneration) _checking = false;
     }
-    if (mounted) setState(() => _hasNewUpdates = hasNew);
+    if (mounted && generation == _checkGeneration) {
+      setState(() => _hasNewUpdates = hasNew);
+    }
   }
 
   Future<void> _openUpdates() async {

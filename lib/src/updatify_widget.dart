@@ -654,6 +654,8 @@ class _PostWidget extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final bodyTextStyle =
+        const TextStyle(fontSize: 14).merge(decoration.bodyStyle);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -710,7 +712,7 @@ class _PostWidget extends StatelessWidget {
               textAlign: decoration.bodyAlign,
               onLinkTap: _openLink,
               styleSheet: MarkdownStyleSheet(
-                p: const TextStyle(fontSize: 14).merge(decoration.bodyStyle),
+                p: bodyTextStyle,
                 h1: const TextStyle(fontSize: 30, fontWeight: FontWeight.bold),
                 h2: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
                 h3: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
@@ -733,6 +735,23 @@ class _PostWidget extends StatelessWidget {
                             Theme.of(context).colorScheme.surfaceContainerHighest,
                         borderRadius: BorderRadius.circular(6),
                       ),
+                ),
+                blockquote: MarkdownBlockquoteStyle(
+                  textStyle: bodyTextStyle.merge(decoration.blockquoteStyle),
+                  padding: decoration.blockquotePadding,
+                  decoration: decoration.blockquoteDecoration ??
+                      BoxDecoration(
+                        border: Border(
+                          left: BorderSide(
+                            color: Theme.of(context).colorScheme.outlineVariant,
+                            width: 3,
+                          ),
+                        ),
+                      ),
+                ),
+                horizontalRule: MarkdownHorizontalRuleStyle(
+                  thickness: decoration.horizontalRuleThickness,
+                  color: decoration.horizontalRuleColor,
                 ),
                 stylesExtension: const {
                   'u': TextStyle(decoration: TextDecoration.underline),
@@ -810,18 +829,79 @@ class _PostWidget extends StatelessWidget {
     caseSensitive: false,
   );
 
+  /// Matches the opening tag of a page-cut marker, capturing its tag name.
+  ///
+  /// The tag name is restricted to characters that are inert inside a regular
+  /// expression, since [_elementEnd] interpolates it into one.
+  static final _pageCutOpenTag = RegExp(
+    '''<([a-zA-Z][a-zA-Z0-9-]*)[^>]*\\bdata-page-cut\\s*=\\s*("true"|'true'|true)[^>]*>''',
+    caseSensitive: false,
+  );
+
+  /// HTML elements that never have a closing tag.
+  static const _voidElements = {
+    'area', 'base', 'br', 'col', 'embed', 'hr', 'img', 'input', //
+    'link', 'meta', 'source', 'track', 'wbr',
+  };
+
+  /// Removes every `data-page-cut="true"` element, nested content included.
+  ///
+  /// The editor marks a fold with such an element, wrapping a dashed rule and
+  /// the literal caption "Page Cut - Content below will be hidden on index
+  /// page". That is authoring chrome for the web index page, and the widget
+  /// always renders the full body, so the whole subtree is dropped.
+  static String _stripPageCuts(String body) {
+    var result = body;
+    for (var open = _pageCutOpenTag.firstMatch(result);
+        open != null;
+        open = _pageCutOpenTag.firstMatch(result)) {
+      result = result.replaceRange(
+        open.start,
+        _elementEnd(result, open.group(1)!, open.end, open.group(0)!),
+        '',
+      );
+    }
+    return result;
+  }
+
+  /// Returns the offset just past the tag that closes an element named [name]
+  /// opened at [openTag] and ending at [start], skipping nested elements of the
+  /// same name.
+  ///
+  /// Self-closing and void elements end with their opening tag. Unbalanced
+  /// markup ends at [start] rather than swallowing the rest of [body].
+  static int _elementEnd(
+    String body,
+    String name,
+    int start,
+    String openTag,
+  ) {
+    if (openTag.endsWith('/>') || _voidElements.contains(name.toLowerCase())) {
+      return start;
+    }
+    final tag = RegExp('<(/?)$name\\b[^>]*>', caseSensitive: false);
+    var depth = 1;
+    for (final match in tag.allMatches(body, start)) {
+      depth += (match[1] == '/') ? -1 : 1;
+      if (depth == 0) return match.end;
+    }
+    return start;
+  }
+
   /// Prepares a post body for [MarkdownRichText].
   ///
-  /// Rich-text-editor HTML arrives as a single line, and the renderer only
-  /// breaks lines on explicit separators. For HTML bodies we insert a newline
-  /// after each block-level closing tag so headings and paragraphs land on
-  /// their own lines; newlines inside list items are ignored by the renderer,
-  /// so lists are unaffected. Plain-text bodies keep their explicit newlines.
+  /// Page-cut markers are stripped first. Rich-text-editor HTML then arrives as
+  /// a single line, and the renderer only breaks lines on explicit separators.
+  /// For HTML bodies we insert a newline after each block-level closing tag so
+  /// headings and paragraphs land on their own lines; newlines inside list items
+  /// are ignored by the renderer, so lists are unaffected. Plain-text bodies
+  /// keep their explicit newlines.
   static String _prepareBody(String body) {
-    if (_blockCloseTag.hasMatch(body)) {
-      return body.replaceAllMapped(_blockCloseTag, (m) => '${m[0]}\n');
+    final stripped = _stripPageCuts(body);
+    if (_blockCloseTag.hasMatch(stripped)) {
+      return stripped.replaceAllMapped(_blockCloseTag, (m) => '${m[0]}\n');
     }
-    return body.replaceAll('\n', '<br/>');
+    return stripped.replaceAll('\n', '<br/>');
   }
 
   Future<void> _openLink(String url) async {

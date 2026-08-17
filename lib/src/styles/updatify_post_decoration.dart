@@ -53,6 +53,11 @@ class UpdatifyPostDecoration {
     ),
     this.codeStyle,
     this.codeBlockDecoration,
+    this.blockquoteStyle,
+    this.blockquoteDecoration,
+    this.blockquotePadding = const EdgeInsets.fromLTRB(12, 4, 8, 4),
+    this.horizontalRuleThickness = 1,
+    this.horizontalRuleColor,
     this.dateFormatter,
     this.chipStyle,
     this.chipDecoration,
@@ -117,6 +122,30 @@ class UpdatifyPostDecoration {
   /// Defaults to a rounded, theme-tinted surface.
   final Decoration? codeBlockDecoration;
 
+  /// The text style for blockquote content.
+  ///
+  /// Merged onto the body style. Note that quoted paragraphs still carry the
+  /// paragraph style, so any property set by [bodyStyle] (and the 14px default
+  /// font size) wins over the same property here; use this for properties the
+  /// body style leaves unset.
+  final TextStyle? blockquoteStyle;
+
+  /// The decoration for the blockquote container.
+  ///
+  /// Defaults to a theme-tinted bar along the leading edge.
+  final Decoration? blockquoteDecoration;
+
+  /// The padding inside the blockquote container.
+  final EdgeInsets blockquotePadding;
+
+  /// The thickness of a horizontal rule (`---`).
+  final double horizontalRuleThickness;
+
+  /// The color of a horizontal rule (`---`).
+  ///
+  /// Defaults to the theme's divider color.
+  final Color? horizontalRuleColor;
+
   /// Formatter for converting DateTime objects to Strings.
   final DateStringFormatter? dateFormatter;
 
@@ -161,6 +190,11 @@ class UpdatifyPostDecoration {
         other.bodyPadding == bodyPadding &&
         other.codeStyle == codeStyle &&
         other.codeBlockDecoration == codeBlockDecoration &&
+        other.blockquoteStyle == blockquoteStyle &&
+        other.blockquoteDecoration == blockquoteDecoration &&
+        other.blockquotePadding == blockquotePadding &&
+        other.horizontalRuleThickness == horizontalRuleThickness &&
+        other.horizontalRuleColor == horizontalRuleColor &&
         other.dateFormatter == dateFormatter &&
         other.chipStyle == chipStyle &&
         other.chipDecoration == chipDecoration &&
@@ -186,6 +220,11 @@ class UpdatifyPostDecoration {
         bodyAlign,
         codeStyle,
         codeBlockDecoration,
+        blockquoteStyle,
+        blockquoteDecoration,
+        blockquotePadding,
+        horizontalRuleThickness,
+        horizontalRuleColor,
         bodyPadding,
         dateFormatter,
         chipStyle,
