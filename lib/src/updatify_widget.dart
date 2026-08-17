@@ -5,6 +5,7 @@ import 'package:intl/intl.dart' show DateFormat;
 import 'package:markdown_rich_text/markdown_rich_text.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:url_launcher/url_launcher.dart';
+import 'package:updatify_flutter/src/material_localizations_fallback.dart';
 import 'package:updatify_flutter/src/models/updatify_config.dart';
 import 'package:updatify_flutter/src/models/updatify_post.dart';
 import 'package:updatify_flutter/src/models/vote_type.dart';
@@ -120,66 +121,68 @@ Future<void> showUpdatifyDialog(
     // rebuilds.
     builder: (context) {
       String? serverTitle;
-      return StatefulBuilder(
-        builder: (context, setState) => AlertDialog(
-          backgroundColor: backgroundColor,
-          elevation: elevation,
-          shape: shape ??
-              (borderRadius != null
-                  ? RoundedRectangleBorder(borderRadius: borderRadius)
-                  : null),
-          clipBehavior: Clip.antiAlias,
-          insetPadding: insetPadding,
-          semanticLabel: semanticLabel,
-          titlePadding: EdgeInsets.zero,
-          title: Container(
-            padding: titlePadding ??
-                EdgeInsets.fromLTRB(16, 8, showCloseButton ? 8 : 16, 0),
-            decoration: titleDecoration ??
-                BoxDecoration(
-                  border: Border(
-                    bottom: BorderSide(
-                      color: Theme.of(context).colorScheme.outlineVariant,
+      return MaterialLocalizationsFallback(
+        child: StatefulBuilder(
+          builder: (context, setState) => AlertDialog(
+            backgroundColor: backgroundColor,
+            elevation: elevation,
+            shape: shape ??
+                (borderRadius != null
+                    ? RoundedRectangleBorder(borderRadius: borderRadius)
+                    : null),
+            clipBehavior: Clip.antiAlias,
+            insetPadding: insetPadding,
+            semanticLabel: semanticLabel,
+            titlePadding: EdgeInsets.zero,
+            title: Container(
+              padding: titlePadding ??
+                  EdgeInsets.fromLTRB(16, 8, showCloseButton ? 8 : 16, 0),
+              decoration: titleDecoration ??
+                  BoxDecoration(
+                    border: Border(
+                      bottom: BorderSide(
+                        color: Theme.of(context).colorScheme.outlineVariant,
+                      ),
                     ),
                   ),
-                ),
-            child: Row(
-              spacing: 4,
-              children: [
-                Expanded(
-                  child: Text(
-                    title ?? serverTitle ?? kDefaultUpdatifyTitle,
-                    style: titleStyle,
+              child: Row(
+                spacing: 4,
+                children: [
+                  Expanded(
+                    child: Text(
+                      title ?? serverTitle ?? kDefaultUpdatifyTitle,
+                      style: titleStyle,
+                    ),
                   ),
-                ),
-                if (showCloseButton)
-                  CloseButton(
-                    color: closeButtonColor,
-                    style: closeButtonStyle,
-                  ),
-              ],
+                  if (showCloseButton)
+                    CloseButton(
+                      color: closeButtonColor,
+                      style: closeButtonStyle,
+                    ),
+                ],
+              ),
             ),
-          ),
-          contentPadding: contentMargin ?? EdgeInsets.zero,
-          content: SizedBox(
-            width: width ?? double.maxFinite,
-            child: UpdatifyWidget(
-              projectId: projectId,
-              service: service,
-              enablePostViewTracking: enablePostViewTracking,
-              voteBuilder: voteBuilder,
-              onConfig: (config) {
-                if (title == null && config.widgetTitle != serverTitle) {
-                  setState(() => serverTitle = config.widgetTitle);
-                }
-              },
-              itemDecoration: itemDecoration,
-              itemBuilder: itemBuilder,
-              dividerBuilder: dividerBuilder,
-              controller: controller,
-              reverse: reverse,
-              physics: physics,
-              padding: contentPadding ?? const EdgeInsets.only(bottom: 16),
+            contentPadding: contentMargin ?? EdgeInsets.zero,
+            content: SizedBox(
+              width: width ?? double.maxFinite,
+              child: UpdatifyWidget(
+                projectId: projectId,
+                service: service,
+                enablePostViewTracking: enablePostViewTracking,
+                voteBuilder: voteBuilder,
+                onConfig: (config) {
+                  if (title == null && config.widgetTitle != serverTitle) {
+                    setState(() => serverTitle = config.widgetTitle);
+                  }
+                },
+                itemDecoration: itemDecoration,
+                itemBuilder: itemBuilder,
+                dividerBuilder: dividerBuilder,
+                controller: controller,
+                reverse: reverse,
+                physics: physics,
+                padding: contentPadding ?? const EdgeInsets.only(bottom: 16),
+              ),
             ),
           ),
         ),
@@ -241,23 +244,14 @@ Future<void> showUpdatifyBottomSheet(
   bool enablePostViewTracking = true,
   UpdatifyVoteBuilder? voteBuilder,
 }) {
-  return showModalBottomSheet<void>(
-    context: context,
-    isScrollControlled: isScrollControlled,
-    showDragHandle: showDragHandle,
-    useSafeArea: useSafeArea,
-    isDismissible: isDismissible,
-    enableDrag: enableDrag,
-    backgroundColor: backgroundColor,
-    elevation: elevation,
-    barrierColor: barrierColor,
-    shape: RoundedRectangleBorder(
-      borderRadius:
-          borderRadius ?? const BorderRadius.vertical(top: Radius.circular(16)),
-    ),
-    builder: (context) {
-      String? serverTitle;
-      return StatefulBuilder(
+  final shape = RoundedRectangleBorder(
+    borderRadius:
+        borderRadius ?? const BorderRadius.vertical(top: Radius.circular(16)),
+  );
+  Widget sheetBuilder(BuildContext context) {
+    String? serverTitle;
+    return MaterialLocalizationsFallback(
+      child: StatefulBuilder(
         builder: (context, setState) => ConstrainedBox(
           constraints: BoxConstraints(
             maxHeight: MediaQuery.sizeOf(context).height * heightFactor,
@@ -319,8 +313,50 @@ Future<void> showUpdatifyBottomSheet(
             ],
           ),
         ),
-      );
-    },
+      ),
+    );
+  }
+
+  // The sheet Flutter builds around this content resolves MaterialLocalizations
+  // from its own ancestors, which the content wrapper cannot reach. The route is
+  // built under the navigator, so that context decides: when it cannot resolve
+  // Flutter's, push a route that scopes them above the sheet.
+  final navigator = Navigator.of(context);
+  if (MaterialLocalizationsFallback.isAvailable(navigator.context)) {
+    return showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: isScrollControlled,
+      showDragHandle: showDragHandle,
+      useSafeArea: useSafeArea,
+      isDismissible: isDismissible,
+      enableDrag: enableDrag,
+      backgroundColor: backgroundColor,
+      elevation: elevation,
+      barrierColor: barrierColor,
+      shape: shape,
+      builder: sheetBuilder,
+    );
+  }
+  const fallbackLocalizations = DefaultMaterialLocalizations();
+  return navigator.push(
+    LocalizedModalBottomSheetRoute<void>(
+      builder: sheetBuilder,
+      capturedThemes:
+          InheritedTheme.capture(from: context, to: navigator.context),
+      isScrollControlled: isScrollControlled,
+      barrierLabel: fallbackLocalizations.scrimLabel,
+      barrierOnTapHint: fallbackLocalizations
+          .scrimOnTapHint(fallbackLocalizations.bottomSheetLabel),
+      backgroundColor: backgroundColor,
+      elevation: elevation,
+      shape: shape,
+      modalBarrierColor:
+          barrierColor ?? Theme.of(context).bottomSheetTheme.modalBarrierColor,
+      isDismissible: isDismissible,
+      enableDrag: enableDrag,
+      showDragHandle: showDragHandle,
+      useSafeArea: useSafeArea,
+    ),
   );
 }
 
@@ -731,8 +767,9 @@ class _PostWidget extends StatelessWidget {
                   alignment: Alignment.centerLeft,
                   decoration: decoration.codeBlockDecoration ??
                       BoxDecoration(
-                        color:
-                            Theme.of(context).colorScheme.surfaceContainerHighest,
+                        color: Theme.of(context)
+                            .colorScheme
+                            .surfaceContainerHighest,
                         borderRadius: BorderRadius.circular(6),
                       ),
                 ),

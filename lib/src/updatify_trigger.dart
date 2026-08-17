@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:updatify_flutter/src/material_localizations_fallback.dart';
 import 'package:updatify_flutter/src/updatify_prefs.dart';
 import 'package:updatify_flutter/src/updatify_widget.dart';
 
@@ -325,7 +326,10 @@ class _UpdatifyTriggerState extends State<UpdatifyTrigger>
     }
   }
 
-  Future<void> _openUpdates() async {
+  /// Opens the popup from [context], which comes from inside this widget's
+  /// [MaterialLocalizationsFallback] so the popup can rely on Flutter's
+  /// [MaterialLocalizations] being resolvable.
+  Future<void> _openUpdates(BuildContext context) async {
     // Reuse this widget's service so the popup shares one HTTP client; passing
     // it means the popup treats it as caller-owned and won't dispose it out
     // from under us.
@@ -399,7 +403,15 @@ class _UpdatifyTriggerState extends State<UpdatifyTrigger>
   Widget build(BuildContext context) {
     final builder = widget.builder ?? _defaultBuilder;
     final hasNewUpdates = widget.alwaysShowIndicator || _hasNewUpdates;
-    return builder(context, hasNewUpdates, _openUpdates);
+    return MaterialLocalizationsFallback(
+      child: Builder(
+        builder: (context) => builder(
+          context,
+          hasNewUpdates,
+          () => _openUpdates(context),
+        ),
+      ),
+    );
   }
 
   Widget _defaultBuilder(

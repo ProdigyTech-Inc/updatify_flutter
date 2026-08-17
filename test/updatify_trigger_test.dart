@@ -76,6 +76,22 @@ int _checkCount(List<http.Request> log) =>
 /// Wraps [trigger] in a minimal app so it can be pumped.
 Widget _app(Widget trigger) => MaterialApp(home: Scaffold(body: trigger));
 
+/// Wraps [trigger] in an app that provides widgets localizations but not
+/// Flutter's [MaterialLocalizations], the way an app rooted in a different copy
+/// of the material library leaves them.
+Widget _appWithoutMaterialLocalizations(Widget trigger) => WidgetsApp(
+      color: const Color(0xFF000000),
+      localizationsDelegates: const <LocalizationsDelegate<dynamic>>[
+        DefaultWidgetsLocalizations.delegate,
+      ],
+      pageRouteBuilder: <T>(RouteSettings settings, WidgetBuilder builder) =>
+          PageRouteBuilder<T>(
+        settings: settings,
+        pageBuilder: (context, _, __) => builder(context),
+      ),
+      home: Material(child: trigger),
+    );
+
 void main() {
   final tempDir = Directory.systemTemp.createTempSync('updatify_trigger_test');
 
@@ -449,6 +465,35 @@ void main() {
       await tester.pumpAndSettle();
       expect(_checkCount(log), 2, reason: 'polling stops when cleared');
     });
+  });
+
+  group('without the host app providing MaterialLocalizations', () {
+    for (final popupType in UpdatifyPopupType.values) {
+      testWidgets('opens the ${popupType.name} popup anyway', (tester) async {
+        await tester.pumpWidget(
+          _appWithoutMaterialLocalizations(
+            UpdatifyTrigger(
+              projectId: 'p1',
+              popupType: popupType,
+              service: _serviceReportingCount(1),
+              builder: (context, hasNew, open) => IconButton(
+                onPressed: open,
+                icon: const Icon(Icons.notifications),
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        await tester.tap(find.byType(IconButton));
+        await tester.pumpAndSettle();
+
+        // The posts render, and so does the close button, whose tooltip is
+        // itself read from MaterialLocalizations.
+        expect(find.textContaining('v1.9.0'), findsOneWidget);
+        expect(find.byType(CloseButton), findsOneWidget);
+      });
+    }
   });
 
   testWidgets('resetLastViewed marks updates unseen again', (tester) async {

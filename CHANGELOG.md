@@ -1,3 +1,7 @@
+# 1.5.1
+
+* Allow to use widget in apps without `MaterialLocalization`.
+
 ## 1.5.0
 
 * Added `checkInterval` on `UpdatifyTrigger` to re-check for unseen updates
