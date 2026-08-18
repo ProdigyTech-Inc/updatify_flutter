@@ -1,3 +1,20 @@
+/// Helpers over a project's posts.
+extension UpdatifyPostList on Iterable<UpdatifyPost> {
+  /// The most recently created post, or `null` when there are none.
+  ///
+  /// Computed rather than taken from the response order, which is not
+  /// guaranteed.
+  UpdatifyPost? get newest {
+    UpdatifyPost? result;
+    for (final post in this) {
+      if (result == null || post.createdAt.isAfter(result.createdAt)) {
+        result = post;
+      }
+    }
+    return result;
+  }
+}
+
 enum PostType {
   update,
   announcement,

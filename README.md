@@ -424,11 +424,11 @@ not show it.
 
 ### Server-driven settings
 
-The updates response carries a small project config (voting toggle and widget
-title) that the widget applies automatically - no extra call. If you embed
-`UpdatifyWidget` directly and want to read those settings yourself, pass
-`onConfig`; it fires once the posts load with an `UpdatifyConfig`
-(`votingEnabled`, `widgetTitle`):
+The updates response carries a small project config (voting toggle, widget
+title, auto-show toggle) that the widget applies automatically - no extra call.
+If you embed `UpdatifyWidget` directly and want to read those settings yourself,
+pass `onConfig`; it fires once the posts load with an `UpdatifyConfig`
+(`votingEnabled`, `widgetTitle`, `autoShowEnabled`):
 
 ```dart
 UpdatifyWidget(
@@ -436,6 +436,36 @@ UpdatifyWidget(
   onConfig: (config) => debugPrint('title: ${config.widgetTitle}'),
 )
 ```
+
+### Popup on launch
+
+To announce a release without waiting for the user to find the trigger, call
+`maybeShowUpdatifyPopup` once after startup:
+
+```dart
+SchedulerBinding.instance.addPostFrameCallback((_) {
+  maybeShowUpdatifyPopup(
+    context,
+    projectId: projectId,
+    popupType: UpdatifyPopupType.bottomSheet,
+  );
+});
+```
+
+Whether it opens is the dashboard's `auto_show_enabled` setting, so you can turn
+it on for a release without shipping an app update.
+
+It opens only for a device that has already been shown an earlier release, so it
+never introduces itself uninvited: someone who has never opened the updates is
+left alone. Viewing them through any route (the trigger, a popup, an embedded
+`UpdatifyWidget`) records what was seen, which is what enables the popup for the
+next release and stops it repeating what was just read.
+
+It never throws and never blocks: a failed check just returns `false`, and the
+returned future completes as soon as the popup is presented rather than when it
+is dismissed. For full control over the popup, gate your own
+`showUpdatifyDialog`/`showUpdatifyBottomSheet` call on `shouldAutoShowUpdatify`
+instead.
 
 ### Opening links
 

@@ -13,6 +13,31 @@ class UpdatifyPrefs {
 
   static String _votesKey(String projectId) => 'updatify.votes.$projectId';
 
+  static String _lastSeenUpdateKey(String projectId) =>
+      'updatify.last_seen_update.$projectId';
+
+  /// The id of the newest update this device has already been shown for
+  /// [projectId], or `null` when it has never been shown any.
+  ///
+  /// Distinct from [lastOpened], which drives the "new updates" indicator. This
+  /// record is what gates the launch popup, and it is written only when updates
+  /// are actually displayed, so a viewer who has never opened them is never
+  /// interrupted by one.
+  static Future<String?> lastSeenUpdateId(String projectId) async {
+    final prefs = await SharedPreferences.getInstance();
+    return prefs.getString(_lastSeenUpdateKey(projectId));
+  }
+
+  /// Records [updateId] as the newest update this device has been shown for
+  /// [projectId].
+  static Future<void> setLastSeenUpdateId(
+    String projectId,
+    String updateId,
+  ) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(_lastSeenUpdateKey(projectId), updateId);
+  }
+
   /// The votes this device has cast for [projectId], keyed by update id.
   ///
   /// Purely a local mirror so the popup can show which way the user already

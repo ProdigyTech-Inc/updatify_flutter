@@ -16,6 +16,7 @@ import 'package:uuid/uuid.dart';
 import 'package:visibility_detector/visibility_detector.dart';
 
 export 'package:updatify_flutter/src/models/updatify_config.dart';
+export 'package:updatify_flutter/src/updatify_auto_show.dart';
 export 'package:updatify_flutter/src/models/updatify_post.dart';
 export 'package:updatify_flutter/src/models/vote_type.dart';
 export 'package:updatify_flutter/src/styles/updatify_post_decoration.dart';
@@ -601,7 +602,18 @@ class _UpdatifyWidgetState extends State<UpdatifyWidget> {
       setState(() => _config = updates.config);
       widget.onConfig?.call(updates.config);
     }
+    // Showing the posts counts as having seen them, whichever path opened this
+    // widget, so the launch popup does not repeat what the viewer just read.
+    _saveLastSeenUpdate(updates.posts);
     return updates;
+  }
+
+  Future<void> _saveLastSeenUpdate(List<UpdatifyPost> posts) async {
+    final newest = posts.newest;
+    if (newest == null) return;
+    try {
+      await UpdatifyPrefs.setLastSeenUpdateId(widget.projectId, newest.id);
+    } catch (_) {}
   }
 
   @override

@@ -1,6 +1,17 @@
-# 1.5.1
+## 1.6.0
 
-* Allow to use widget in apps without `MaterialLocalization`.
+* Added `maybeShowUpdatifyPopup`, which opens the popup on launch when a newer
+  release exists, and `shouldAutoShowUpdatify` for the check alone. Both are
+  best-effort: any failure resolves to `false` and never throws.
+* The launch popup only shows on a device that has already been shown an earlier
+  release, so it never interrupts someone who has not opened the updates at least
+  once. Displaying updates through any route records what was seen.
+* Added `auto_show_enabled` to the project config (`UpdatifyConfig.autoShowEnabled`),
+  which gates the above. Defaults to `false` when the server omits it.
+
+## 1.5.1
+
+* Allow to use widget in apps without `MaterialLocalizations`.
 
 ## 1.5.0
 
