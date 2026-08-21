@@ -1037,7 +1037,12 @@ class _PoweredByUpdatify extends StatelessWidget {
       color: Theme.of(context).colorScheme.onSurfaceVariant,
     );
     return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 4, 16, 4),
+      padding: EdgeInsets.fromLTRB(
+        16,
+        4,
+        16,
+        4 + MediaQuery.paddingOf(context).bottom,
+      ),
       child: Row(
         mainAxisAlignment: alignment,
         crossAxisAlignment: CrossAxisAlignment.center,

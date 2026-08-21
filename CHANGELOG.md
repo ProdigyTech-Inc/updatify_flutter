@@ -1,3 +1,8 @@
+## 1.7.1
+
+* The "Powered by updatify.io" footer now clears the bottom safe area, so the
+  system gesture bar no longer covers it.
+
 ## 1.7.0
 
 * Added `useRootNavigator` to `showUpdatifyDialog`, `showUpdatifyBottomSheet`,
