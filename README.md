@@ -166,6 +166,7 @@ UpdatifyTrigger(
 | `pingColor` | Color of the default ping. A `PingColor` preset (`red`, `yellow`, `green`, `blue`) or any custom `Color`. Defaults to `PingColor.red`. |
 | `popupType` | Whether tapping opens a modal dialog (`UpdatifyPopupType.modal`, the default) or a bottom sheet (`UpdatifyPopupType.bottomSheet`, better on mobile). |
 | `alwaysShowIndicator` | Forces the indicator on regardless of unseen updates. Useful for previewing. |
+| `useRootNavigator` | Whether the popup is pushed onto the root navigator, covering the whole app rather than an enclosing nested navigator. Defaults to `true`. |
 | *(dialog options)* | All `showUpdatifyDialog` parameters below are accepted and forwarded. |
 
 By default the trigger checks for unseen updates when it mounts, so a release
@@ -217,6 +218,15 @@ and `isScrollControlled`):
 
 ```dart
 showUpdatifyBottomSheet(context, projectId: projectId);
+```
+
+Both popups are pushed onto the root navigator, so they cover the whole app even
+when opened from inside a nested `Navigator` (a tab shell or an inner router).
+To keep a popup inside the enclosing navigator instead, pass
+`useRootNavigator: false`:
+
+```dart
+showUpdatifyBottomSheet(context, projectId: projectId, useRootNavigator: false);
 ```
 
 ### Styling
@@ -272,6 +282,7 @@ The same options work on `showUpdatifyDialog` when you open the dialog yourself.
 | `title`, `titleStyle`, `titlePadding`, `titleDecoration` | The dialog header. Leave `title` unset to use the project's dashboard title (`widget_title`), falling back to "Your recent updates". |
 | `showCloseButton`, `closeButtonColor`, `closeButtonStyle` | The close button. |
 | `contentPadding`, `contentMargin` | Spacing around the list of posts. |
+| `useRootNavigator` | Pushes the popup onto the root navigator. Defaults to `true`. |
 
 #### Posts
 

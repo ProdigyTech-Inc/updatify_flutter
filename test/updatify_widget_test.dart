@@ -25,6 +25,36 @@ UpdatifyService _serviceReturning(String body, {int status = 200}) {
   );
 }
 
+/// Records the routes pushed onto the navigator it observes, so a test can tell
+/// which navigator a popup landed on.
+class _PushRecorder extends NavigatorObserver {
+  final List<Route<dynamic>> pushed = <Route<dynamic>>[];
+
+  @override
+  void didPush(Route<dynamic> route, Route<dynamic>? previousRoute) {
+    pushed.add(route);
+  }
+}
+
+/// An app whose home sits inside a nested [Navigator], the way a tab shell or an
+/// inner router does, with an observer on each navigator.
+Widget _appWithNestedNavigator({
+  required _PushRecorder root,
+  required _PushRecorder nested,
+  required WidgetBuilder body,
+}) {
+  return MaterialApp(
+    navigatorObservers: <NavigatorObserver>[root],
+    home: Navigator(
+      observers: <NavigatorObserver>[nested],
+      onGenerateRoute: (settings) => MaterialPageRoute<void>(
+        settings: settings,
+        builder: (context) => Scaffold(body: body(context)),
+      ),
+    ),
+  );
+}
+
 void main() {
   final tempDir = Directory.systemTemp.createTempSync('updatify_test');
 
@@ -778,5 +808,101 @@ void main() {
     final dialog = tester.widget<AlertDialog>(find.byType(AlertDialog));
     expect(dialog.shape, RoundedRectangleBorder(borderRadius: borderRadius));
     expect(find.textContaining('v1.9.0'), findsOneWidget);
+  });
+
+  group('useRootNavigator', () {
+    /// Taps a button that opens the popup from inside a nested navigator and
+    /// reports how many routes each navigator received for it.
+    Future<({int root, int nested})> openFrom(
+      WidgetTester tester,
+      Future<void> Function(BuildContext context) open,
+    ) async {
+      final root = _PushRecorder();
+      final nested = _PushRecorder();
+      await tester.pumpWidget(
+        _appWithNestedNavigator(
+          root: root,
+          nested: nested,
+          body: (context) => ElevatedButton(
+            onPressed: () => open(context),
+            child: const Text('open'),
+          ),
+        ),
+      );
+      final rootBefore = root.pushed.length;
+      final nestedBefore = nested.pushed.length;
+
+      await tester.tap(find.text('open'));
+      await tester.pumpAndSettle();
+
+      expect(find.textContaining('v1.9.0'), findsOneWidget);
+      return (
+        root: root.pushed.length - rootBefore,
+        nested: nested.pushed.length - nestedBefore,
+      );
+    }
+
+    testWidgets('the dialog goes to the root navigator by default',
+        (tester) async {
+      final counts = await openFrom(
+        tester,
+        (context) => showUpdatifyDialog(
+          context,
+          projectId: 'p1',
+          service: _serviceReturning(_updatesJson),
+        ),
+      );
+
+      expect(counts.root, 1);
+      expect(counts.nested, 0);
+    });
+
+    testWidgets('the dialog stays on the enclosing navigator when disabled',
+        (tester) async {
+      final counts = await openFrom(
+        tester,
+        (context) => showUpdatifyDialog(
+          context,
+          projectId: 'p1',
+          service: _serviceReturning(_updatesJson),
+          useRootNavigator: false,
+        ),
+      );
+
+      expect(counts.root, 0);
+      expect(counts.nested, 1);
+    });
+
+    testWidgets('the bottom sheet goes to the root navigator by default',
+        (tester) async {
+      final counts = await openFrom(
+        tester,
+        (context) => showUpdatifyBottomSheet(
+          context,
+          projectId: 'p1',
+          service: _serviceReturning(_updatesJson),
+        ),
+      );
+
+      expect(counts.root, 1);
+      expect(counts.nested, 0);
+    });
+
+    testWidgets(
+        'the bottom sheet stays on the enclosing navigator when disabled',
+        (tester) async {
+      final counts = await openFrom(
+        tester,
+        (context) => showUpdatifyBottomSheet(
+          context,
+          projectId: 'p1',
+          service: _serviceReturning(_updatesJson),
+          useRootNavigator: false,
+        ),
+      );
+
+      expect(counts.root, 0);
+      expect(counts.nested, 1);
+    });
   });
 }

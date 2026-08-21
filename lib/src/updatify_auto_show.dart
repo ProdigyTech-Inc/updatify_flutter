@@ -80,6 +80,7 @@ Future<bool> maybeShowUpdatifyPopup(
   Color? closeButtonColor,
   BorderRadiusGeometry? borderRadius,
   double? width,
+  bool useRootNavigator = true,
   bool enablePostViewTracking = true,
   UpdatifyVoteBuilder? voteBuilder,
 }) async {
@@ -100,6 +101,7 @@ Future<bool> maybeShowUpdatifyPopup(
         backgroundColor: backgroundColor,
         closeButtonColor: closeButtonColor,
         borderRadius: borderRadius,
+        useRootNavigator: useRootNavigator,
         enablePostViewTracking: enablePostViewTracking,
         voteBuilder: voteBuilder,
       );
@@ -116,6 +118,7 @@ Future<bool> maybeShowUpdatifyPopup(
         closeButtonColor: closeButtonColor,
         borderRadius: borderRadius,
         width: width,
+        useRootNavigator: useRootNavigator,
         enablePostViewTracking: enablePostViewTracking,
         voteBuilder: voteBuilder,
       );

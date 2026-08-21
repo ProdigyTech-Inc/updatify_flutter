@@ -1,3 +1,13 @@
+## 1.7.0
+
+* Added `useRootNavigator` to `showUpdatifyDialog`, `showUpdatifyBottomSheet`,
+  `UpdatifyTrigger`, and `maybeShowUpdatifyPopup`, so the popup can be pushed
+  onto the root navigator and cover the whole app rather than an enclosing
+  nested navigator (a tab shell or inner router).
+* Defaults to `true` for both popup types. This changes the bottom sheet, which
+  previously followed `showModalBottomSheet`'s `false`; pass
+  `useRootNavigator: false` to keep it inside the enclosing navigator.
+
 ## 1.6.0
 
 * Added `maybeShowUpdatifyPopup`, which opens the popup on launch when a newer

@@ -77,6 +77,7 @@ class UpdatifyTrigger extends StatefulWidget {
     this.barrierDismissible = true,
     this.barrierColor,
     this.barrierLabel,
+    this.useRootNavigator = true,
     this.title,
     this.titleStyle,
     this.titlePadding,
@@ -176,6 +177,10 @@ class UpdatifyTrigger extends StatefulWidget {
 
   /// Semantic label for the modal barrier.
   final String? barrierLabel;
+
+  /// Whether the popup is pushed onto the root navigator so it covers the whole
+  /// app rather than an enclosing nested navigator. Defaults to `true`.
+  final bool useRootNavigator;
 
   /// Title text for the dialog.
   final String? title;
@@ -349,6 +354,7 @@ class _UpdatifyTriggerState extends State<UpdatifyTrigger>
           elevation: widget.elevation,
           barrierColor: widget.barrierColor,
           borderRadius: widget.borderRadius,
+          useRootNavigator: widget.useRootNavigator,
           title: widget.title,
           titleStyle: widget.titleStyle,
           titlePadding: widget.titlePadding,
@@ -380,6 +386,7 @@ class _UpdatifyTriggerState extends State<UpdatifyTrigger>
           barrierDismissible: widget.barrierDismissible,
           barrierColor: widget.barrierColor,
           barrierLabel: widget.barrierLabel,
+          useRootNavigator: widget.useRootNavigator,
           title: widget.title,
           titleStyle: widget.titleStyle,
           titlePadding: widget.titlePadding,

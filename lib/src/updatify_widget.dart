@@ -62,6 +62,9 @@ typedef UpdatifyVoteBuilder = Widget Function(
 ///   - [barrierDismissible]: Indicates if tapping outside dismisses the dialog.
 ///   - [barrierColor]: Color for the modal barrier.
 ///   - [barrierLabel]: Semantic label for the modal barrier.
+///   - [useRootNavigator]: Whether to push the dialog onto the root navigator
+///     so it covers the whole app rather than an enclosing nested navigator.
+///     Defaults to `true`.
 ///   - [title]: Title text for the dialog.
 ///   - [titleStyle]: Text style for the title.
 ///   - [titlePadding]: Padding for the title container.
@@ -98,6 +101,7 @@ Future<void> showUpdatifyDialog(
   bool barrierDismissible = true,
   Color? barrierColor,
   String? barrierLabel,
+  bool useRootNavigator = true,
   String? title,
   TextStyle? titleStyle,
   EdgeInsetsGeometry? titlePadding,
@@ -117,6 +121,7 @@ Future<void> showUpdatifyDialog(
     barrierDismissible: barrierDismissible,
     barrierColor: barrierColor,
     barrierLabel: barrierLabel,
+    useRootNavigator: useRootNavigator,
     // A local title that the server config can fill in when the caller hasn't
     // supplied one. Held in the builder scope so it survives StatefulBuilder
     // rebuilds.
@@ -212,6 +217,9 @@ enum UpdatifyPopupType {
 ///   - [showDragHandle]: Whether to show the drag handle. Defaults to `false`.
 ///   - [isScrollControlled], [useSafeArea], [isDismissible], [enableDrag]: See
 ///     [showModalBottomSheet].
+///   - [useRootNavigator]: Whether to push the sheet onto the root navigator so
+///     it covers the whole app rather than an enclosing nested navigator.
+///     Defaults to `true`, unlike [showModalBottomSheet].
 ///   - [borderRadius]: Rounds the sheet's top corners. Defaults to a 16px
 ///     top radius.
 Future<void> showUpdatifyBottomSheet(
@@ -233,6 +241,7 @@ Future<void> showUpdatifyBottomSheet(
   bool useSafeArea = true,
   bool isDismissible = true,
   bool enableDrag = true,
+  bool useRootNavigator = true,
   String? title,
   TextStyle? titleStyle,
   EdgeInsetsGeometry? titlePadding,
@@ -322,7 +331,7 @@ Future<void> showUpdatifyBottomSheet(
   // from its own ancestors, which the content wrapper cannot reach. The route is
   // built under the navigator, so that context decides: when it cannot resolve
   // Flutter's, push a route that scopes them above the sheet.
-  final navigator = Navigator.of(context);
+  final navigator = Navigator.of(context, rootNavigator: useRootNavigator);
   if (MaterialLocalizationsFallback.isAvailable(navigator.context)) {
     return showModalBottomSheet<void>(
       context: context,
@@ -331,6 +340,7 @@ Future<void> showUpdatifyBottomSheet(
       useSafeArea: useSafeArea,
       isDismissible: isDismissible,
       enableDrag: enableDrag,
+      useRootNavigator: useRootNavigator,
       backgroundColor: backgroundColor,
       elevation: elevation,
       barrierColor: barrierColor,
