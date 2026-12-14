@@ -34,8 +34,16 @@ class UpdatifyService {
 
   /// Fetches the updates for [projectId] together with the project [config]
   /// (voting toggle, widget title).
-  Future<UpdatifyUpdates> fetchUpdates(String projectId) async {
-    final uri = Uri.parse('$_baseUrl/projects/$projectId/updates');
+  ///
+  /// Pass [audiences] (slugs or ids) to receive only the updates aimed at those
+  /// audiences plus the updates meant for everyone. When `null` or empty, every
+  /// update is returned.
+  Future<UpdatifyUpdates> fetchUpdates(
+    String projectId, {
+    List<String>? audiences,
+  }) async {
+    final uri = Uri.parse('$_baseUrl/projects/$projectId/updates')
+        .replace(queryParameters: _audienceQuery(audiences));
     final response = await _client.get(uri);
 
     if (response.statusCode != 200) {
@@ -57,19 +65,28 @@ class UpdatifyService {
   ///
   /// A thin wrapper over [fetchUpdates] for callers that don't need the
   /// project config.
-  Future<List<UpdatifyPost>> fetchPosts(String projectId) async {
-    return (await fetchUpdates(projectId)).posts;
+  Future<List<UpdatifyPost>> fetchPosts(
+    String projectId, {
+    List<String>? audiences,
+  }) async {
+    return (await fetchUpdates(projectId, audiences: audiences)).posts;
   }
 
   /// Returns the number of published updates for [projectId] created after
   /// [since].
   ///
   /// Backs the trigger's "new updates" indicator without fetching the full
-  /// post list.
-  Future<int> countUpdatesSince(String projectId, DateTime since) async {
+  /// post list. [audiences] filters the count the same way as [fetchUpdates].
+  Future<int> countUpdatesSince(
+    String projectId,
+    DateTime since, {
+    List<String>? audiences,
+  }) async {
     final seconds = since.millisecondsSinceEpoch ~/ 1000;
-    final uri = Uri.parse('$_baseUrl/projects/$projectId/updates_since')
-        .replace(queryParameters: {'time': '$seconds'});
+    final uri =
+        Uri.parse('$_baseUrl/projects/$projectId/updates_since').replace(
+      queryParameters: {'time': '$seconds', ...?_audienceQuery(audiences)},
+    );
     final response = await _client.get(uri);
 
     if (response.statusCode != 200) {
@@ -78,6 +95,15 @@ class UpdatifyService {
 
     final Map<String, dynamic> json = jsonDecode(response.body);
     return json['result'] as int;
+  }
+
+  /// The `audience` query parameter for [audiences], or `null` when there is
+  /// nothing to filter by.
+  static Map<String, String>? _audienceQuery(List<String>? audiences) {
+    final values =
+        audiences?.map((a) => a.trim()).where((a) => a.isNotEmpty).toList();
+    if (values == null || values.isEmpty) return null;
+    return {'audience': values.join(',')};
   }
 
   /// Reports that the update [updateId] was viewed by [trackingTargetId].

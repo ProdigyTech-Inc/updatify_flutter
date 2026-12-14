@@ -448,6 +448,26 @@ UpdatifyWidget(
 )
 ```
 
+### Audiences
+
+Update notes can be aimed at audiences you define on the Updatify dashboard
+(Site Settings - Audiences). Pass `audiences` (slugs or ids) to show a viewer
+only the updates aimed at their audiences plus the updates meant for everyone:
+
+```dart
+UpdatifyTrigger(
+  projectId: projectId,
+  audiences: user.isBetaTester ? ['beta'] : null,
+)
+```
+
+Leave it out to show every update. It is accepted everywhere `projectId` is:
+`UpdatifyWidget`, `showUpdatifyDialog`, `showUpdatifyBottomSheet`,
+`UpdatifyTrigger` (which filters its "new updates" indicator the same way), and
+`maybeShowUpdatifyPopup`. An audience the project doesn't define matches
+nothing, so only the updates meant for everyone are shown. Each `UpdatifyPost`
+carries the `audiences` it is aimed at, empty when it is meant for everyone.
+
 ### Popup on launch
 
 To announce a release without waiting for the user to find the trigger, call

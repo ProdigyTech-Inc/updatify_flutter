@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter/material.dart';
 import 'package:updatify_flutter/src/material_localizations_fallback.dart';
 import 'package:updatify_flutter/src/updatify_prefs.dart';
@@ -56,6 +57,7 @@ class UpdatifyTrigger extends StatefulWidget {
   /// [showUpdatifyDialog] and are forwarded to it when the dialog opens.
   const UpdatifyTrigger({
     required this.projectId,
+    this.audiences,
     this.builder,
     this.checkInterval,
     this.alwaysShowIndicator = false,
@@ -98,6 +100,11 @@ class UpdatifyTrigger extends StatefulWidget {
 
   /// The unique identifier of the Updatify project.
   final String projectId;
+
+  /// Audience slugs or ids to filter by. Applies to both the "new updates"
+  /// indicator and the popup, so the indicator only lights up for updates this
+  /// viewer will actually see. See [UpdatifyWidget.audiences].
+  final List<String>? audiences;
 
   /// Builds the visible control. When omitted a bell [IconButton] with a badge
   /// dot (shown while [UpdatifyTriggerBuilder]'s `hasNewUpdates` is `true`) is
@@ -261,7 +268,8 @@ class _UpdatifyTriggerState extends State<UpdatifyTrigger>
       if (oldWidget.service == null) _service.dispose();
       _service = widget.service ?? UpdatifyService();
       _check();
-    } else if (oldWidget.projectId != widget.projectId) {
+    } else if (oldWidget.projectId != widget.projectId ||
+        !listEquals(oldWidget.audiences, widget.audiences)) {
       _check();
     }
     if (oldWidget.checkInterval != widget.checkInterval) _restartTimer();
@@ -319,7 +327,11 @@ class _UpdatifyTriggerState extends State<UpdatifyTrigger>
     try {
       final since = await UpdatifyPrefs.lastOpened(widget.projectId) ??
           DateTime.fromMillisecondsSinceEpoch(0);
-      final count = await _service.countUpdatesSince(widget.projectId, since);
+      final count = await _service.countUpdatesSince(
+        widget.projectId,
+        since,
+        audiences: widget.audiences,
+      );
       hasNew = count > 0;
     } catch (_) {
       hasNew = false;
@@ -343,6 +355,7 @@ class _UpdatifyTriggerState extends State<UpdatifyTrigger>
         await showUpdatifyBottomSheet(
           context,
           projectId: widget.projectId,
+          audiences: widget.audiences,
           service: _service,
           itemDecoration: widget.itemDecoration,
           itemBuilder: widget.itemBuilder,
@@ -370,6 +383,7 @@ class _UpdatifyTriggerState extends State<UpdatifyTrigger>
         await showUpdatifyDialog(
           context,
           projectId: widget.projectId,
+          audiences: widget.audiences,
           service: _service,
           itemDecoration: widget.itemDecoration,
           itemBuilder: widget.itemBuilder,

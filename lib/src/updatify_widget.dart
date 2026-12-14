@@ -1,4 +1,5 @@
 import 'package:cached_network_image/cached_network_image.dart';
+import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter/material.dart';
 import 'package:intl/date_symbol_data_local.dart' show initializeDateFormatting;
 import 'package:intl/intl.dart' show DateFormat;
@@ -46,6 +47,9 @@ typedef UpdatifyVoteBuilder = Widget Function(
 ///
 /// Parameters:
 ///   - [projectId]: The unique identifier of the Updatify project.
+///   - [audiences]: Audience slugs or ids to filter by. Only updates aimed at
+///     these audiences, plus updates meant for everyone, are shown. When
+///     `null` or empty, every update is shown.
 ///   - [itemDecoration]: Decoration for each post.
 ///   - [itemBuilder]: Optional custom builder for creating a widget for each post.
 ///   - [dividerBuilder]: Optional builder for creating a divider between posts.
@@ -86,6 +90,7 @@ typedef UpdatifyVoteBuilder = Widget Function(
 Future<void> showUpdatifyDialog(
   BuildContext context, {
   required String projectId,
+  List<String>? audiences,
   UpdatifyPostDecoration itemDecoration = const UpdatifyPostDecoration(),
   Widget Function(BuildContext, UpdatifyPost)? itemBuilder,
   WidgetBuilder? dividerBuilder,
@@ -173,6 +178,7 @@ Future<void> showUpdatifyDialog(
               width: width ?? double.maxFinite,
               child: UpdatifyWidget(
                 projectId: projectId,
+                audiences: audiences,
                 service: service,
                 enablePostViewTracking: enablePostViewTracking,
                 voteBuilder: voteBuilder,
@@ -225,6 +231,7 @@ enum UpdatifyPopupType {
 Future<void> showUpdatifyBottomSheet(
   BuildContext context, {
   required String projectId,
+  List<String>? audiences,
   UpdatifyPostDecoration itemDecoration = const UpdatifyPostDecoration(),
   Widget Function(BuildContext, UpdatifyPost)? itemBuilder,
   WidgetBuilder? dividerBuilder,
@@ -302,6 +309,7 @@ Future<void> showUpdatifyBottomSheet(
               Flexible(
                 child: UpdatifyWidget(
                   projectId: projectId,
+                  audiences: audiences,
                   service: service,
                   enablePostViewTracking: enablePostViewTracking,
                   voteBuilder: voteBuilder,
@@ -381,6 +389,7 @@ class UpdatifyWidget extends StatefulWidget {
   /// The [projectId] parameter is required.
   const UpdatifyWidget({
     required this.projectId,
+    this.audiences,
     this.itemDecoration = const UpdatifyPostDecoration(),
     this.itemBuilder,
     this.dividerBuilder,
@@ -399,6 +408,14 @@ class UpdatifyWidget extends StatefulWidget {
 
   /// The unique identifier of the Updatify project.
   final String projectId;
+
+  /// Audience slugs or ids to filter by.
+  ///
+  /// Only updates aimed at these audiences, plus updates meant for everyone,
+  /// are shown. When `null` or empty, every update is shown. An audience the
+  /// project does not define matches nothing, leaving only the updates meant
+  /// for everyone.
+  final List<String>? audiences;
 
   /// Optional service used to fetch posts.
   ///
@@ -587,7 +604,8 @@ class _UpdatifyWidgetState extends State<UpdatifyWidget> {
       if (oldWidget.service == null) _service.dispose();
       _service = widget.service ?? UpdatifyService();
       _updatesFuture = _loadUpdates();
-    } else if (oldWidget.projectId != widget.projectId) {
+    } else if (oldWidget.projectId != widget.projectId ||
+        !listEquals(oldWidget.audiences, widget.audiences)) {
       _updatesFuture = _loadUpdates();
     }
   }
@@ -604,7 +622,10 @@ class _UpdatifyWidgetState extends State<UpdatifyWidget> {
     // otherwise `DateFormat` throws `LocaleDataException` under non-en_US
     // locales when the host app hasn't initialized formatting itself.
     await initializeDateFormatting();
-    final updates = await _service.fetchUpdates(widget.projectId);
+    final updates = await _service.fetchUpdates(
+      widget.projectId,
+      audiences: widget.audiences,
+    );
     // Surface the config outside build (the future is still resolving here, so
     // setState is safe) so voting honors the server toggle and hosts - the
     // bundled popups included - can react to it.

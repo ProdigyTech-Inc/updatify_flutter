@@ -18,15 +18,18 @@ import 'package:updatify_flutter/src/updatify_widget.dart';
 /// preferences) resolves to `false`, so a caller can await this during startup
 /// without risking the app.
 ///
-/// Pass [service] to reuse an existing client; otherwise a client is created and
-/// disposed internally.
+/// Pass [audiences] (slugs or ids) to consider only the updates aimed at those
+/// audiences plus the updates meant for everyone, matching what the popup will
+/// show. Pass [service] to reuse an existing client; otherwise a client is
+/// created and disposed internally.
 Future<bool> shouldAutoShowUpdatify(
   String projectId, {
+  List<String>? audiences,
   UpdatifyService? service,
 }) async {
   final client = service ?? UpdatifyService();
   try {
-    final updates = await client.fetchUpdates(projectId);
+    final updates = await client.fetchUpdates(projectId, audiences: audiences);
     final newest = updates.posts.newest;
     if (newest == null) return false;
     final lastSeenId = await UpdatifyPrefs.lastSeenUpdateId(projectId);
@@ -70,6 +73,7 @@ Future<bool> shouldAutoShowUpdatify(
 Future<bool> maybeShowUpdatifyPopup(
   BuildContext context, {
   required String projectId,
+  List<String>? audiences,
   UpdatifyService? service,
   UpdatifyPopupType popupType = UpdatifyPopupType.modal,
   UpdatifyPostDecoration itemDecoration = const UpdatifyPostDecoration(),
@@ -84,7 +88,13 @@ Future<bool> maybeShowUpdatifyPopup(
   bool enablePostViewTracking = true,
   UpdatifyVoteBuilder? voteBuilder,
 }) async {
-  if (!await shouldAutoShowUpdatify(projectId, service: service)) return false;
+  if (!await shouldAutoShowUpdatify(
+    projectId,
+    audiences: audiences,
+    service: service,
+  )) {
+    return false;
+  }
   if (!context.mounted) return false;
 
   final Future<void> popup;
@@ -93,6 +103,7 @@ Future<bool> maybeShowUpdatifyPopup(
       popup = showUpdatifyBottomSheet(
         context,
         projectId: projectId,
+        audiences: audiences,
         service: service,
         itemDecoration: itemDecoration,
         itemBuilder: itemBuilder,
@@ -109,6 +120,7 @@ Future<bool> maybeShowUpdatifyPopup(
       popup = showUpdatifyDialog(
         context,
         projectId: projectId,
+        audiences: audiences,
         service: service,
         itemDecoration: itemDecoration,
         itemBuilder: itemBuilder,

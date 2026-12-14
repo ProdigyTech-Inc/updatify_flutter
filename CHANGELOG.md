@@ -1,3 +1,17 @@
+## 1.8.0
+
+* Added `audiences` to `UpdatifyWidget`, `showUpdatifyDialog`,
+  `showUpdatifyBottomSheet`, `UpdatifyTrigger`, `maybeShowUpdatifyPopup`, and
+  `shouldAutoShowUpdatify`. Pass audience slugs or ids to show only the updates
+  aimed at those audiences plus the updates meant for everyone. Omit it to show
+  every update, as before.
+* `UpdatifyTrigger` applies the same filter to its "new updates" indicator, so
+  it only lights up for updates the viewer will see.
+* `UpdatifyService.fetchUpdates`, `fetchPosts`, and `countUpdatesSince` accept
+  an optional `audiences` list.
+* Added `UpdatifyPost.audiences` (a list of `UpdatifyAudience`: `id`, `name`,
+  `slug`, `color`), empty for updates meant for everyone.
+
 ## 1.7.1
 
 * The "Powered by updatify.io" footer now clears the bottom safe area, so the
